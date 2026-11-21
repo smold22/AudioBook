@@ -26,6 +26,8 @@ import com.yourapp.audiobook.data.Bookmark
 import com.yourapp.audiobook.data.BookmarksStore
 import com.yourapp.audiobook.data.EqualizerStore
 import com.yourapp.audiobook.data.HistoryStore
+import com.yourapp.audiobook.data.LibraryStore
+import com.yourapp.audiobook.data.LibraryUpdatesStore
 import com.yourapp.audiobook.data.ProgressStore
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.AudioTrack
@@ -80,7 +82,9 @@ class PlayerController(
     private val historyStore: HistoryStore,
     private val progressStore: ProgressStore,
     private val bookmarksStore: BookmarksStore,
-    private val equalizerStore: EqualizerStore,
+    private val libraryStore: LibraryStore,
+    private val libraryUpdatesStore: LibraryUpdatesStore,
+    equalizerStore: EqualizerStore,
     private val settingsStore: SettingsStore,
 ) {
 
@@ -345,6 +349,9 @@ class PlayerController(
 
     val equalizer = EqualizerController(equalizerStore, scope)
 
+    /** Фоновый шум против обрезания слов (настраивается в настройках). */
+    private val wordClipping = WordClippingController(appContext, player, settingsStore, scope)
+
     init {
         // Восстанавливаем сохранённую скорость воспроизведения.
         scope.launch {
@@ -371,6 +378,7 @@ class PlayerController(
                 bookEndHandled = true
                 val details = now.details
                 scope.launch {
+                    runCatching { libraryStore.markFinished(details.book) }
                     val next = nextSeriesBookProvider?.invoke(details)
                     if (next != null) _nextBookSuggestion.value = next
                 }
@@ -416,6 +424,7 @@ class PlayerController(
             while (true) {
                 delay(TIMER_TICK_MS)
                 checkSleepTimer()
+                wordClipping.tick()
             }
         }
         scope.launch {

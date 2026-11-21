@@ -30,7 +30,6 @@ import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.ui.components.bookItems
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -54,15 +53,15 @@ fun FavoritesScreen(navController: NavHostController) {
     }
     val visibleFavorites = remember(favorites, deadKeys, hideFemaleAuthors) {
         favorites.filterNot { book ->
+            val author = book.author
             "${book.sourceId}:${book.id}" in deadKeys ||
-                    (hideFemaleAuthors && book.author != null && AuthorGender.isFemaleAuthor(book.author!!))
+                    (hideFemaleAuthors && author != null && AuthorGender.isFemaleAuthor(author))
         }
     }
 
-    val haze = screenHaze()
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(haze)) {
+        Column(Modifier.fillMaxSize()) {
 
         if (visibleFavorites.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,7 +45,6 @@ import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.components.bookItems
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -131,10 +131,9 @@ fun DownloadsScreen(navController: NavHostController) {
         }
     }
 
-    val haze = screenHaze()
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(haze)) {
+        Column(Modifier.fillMaxSize()) {
 
         if (items.isEmpty() || visibleItems.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -214,6 +213,7 @@ fun DownloadsScreen(navController: NavHostController) {
         }
         GlassHeader(
             modifier = Modifier.align(Alignment.TopCenter),
+            shape = RectangleShape,
         ) {
             Text("Загрузки", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
             IconButton(onClick = {

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -16,12 +15,10 @@ import kotlinx.coroutines.launch
 class IconStateRepairReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_REPAIR) return
-        val app = context.applicationContext as AudioBookApplication
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val icon = app.settingsStore.appIcon.first()
-                AppIconSwitcher.apply(context, icon)
+                AppIconSwitcher.applyDefault(context)
             } finally {
                 pending.finish()
             }

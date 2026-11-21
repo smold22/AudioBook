@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,13 +29,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
-import dev.chrisbanes.haze.hazeSource
 import java.text.NumberFormat
 
 @Composable
 fun GenresScreen(navController: NavHostController) {
     val app = LocalContext.current.applicationContext as AudioBookApplication
-    val haze = screenHaze()
     val viewModel: GenresViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sourceId by app.settingsStore.selectedSourceId.collectAsStateWithLifecycle(initialValue = null)
@@ -47,7 +46,7 @@ fun GenresScreen(navController: NavHostController) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(top = GlassHeaderHeight + 8.dp, bottom = GlassBottomClearance),
-            modifier = Modifier.fillMaxSize().hazeSource(haze),
+            modifier = Modifier.fillMaxSize(),
         ) {
         if (state.genres.isEmpty() && state.loading) {
             item {
@@ -106,6 +105,7 @@ fun GenresScreen(navController: NavHostController) {
         }
         GlassHeader(
             modifier = Modifier.align(Alignment.TopCenter),
+            shape = RectangleShape,
         ) {
             Text(
                 "Жанры",

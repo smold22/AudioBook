@@ -158,7 +158,8 @@ abstract class BookListViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (hideFemaleAuthors) {
             filtered = filtered.filterNot { book ->
-                book.author != null && AuthorGender.isFemaleAuthor(book.author!!)
+                val author = book.author
+                author != null && AuthorGender.isFemaleAuthor(author)
             }
         }
         return filtered

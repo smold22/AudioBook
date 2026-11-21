@@ -17,6 +17,9 @@ import com.yourapp.audiobook.data.EqualizerStore
 import com.yourapp.audiobook.data.FavoritesStore
 import com.yourapp.audiobook.data.HistoryStore
 import com.yourapp.audiobook.data.HomeGenre
+import com.yourapp.audiobook.data.LibraryStore
+import com.yourapp.audiobook.data.LibraryUpdatesChecker
+import com.yourapp.audiobook.data.LibraryUpdatesStore
 import com.yourapp.audiobook.data.ProgressStore
 import com.yourapp.audiobook.data.SearchHistoryStore
 import com.yourapp.audiobook.data.SettingsStore
@@ -128,6 +131,12 @@ lateinit var settingsStore: SettingsStore
     lateinit var favoritesStore: FavoritesStore
         private set
     lateinit var watchlistStore: WatchlistStore
+        private set
+    lateinit var libraryStore: LibraryStore
+        private set
+    lateinit var libraryUpdatesStore: LibraryUpdatesStore
+        private set
+    lateinit var libraryUpdatesChecker: LibraryUpdatesChecker
         private set
 lateinit var historyStore: HistoryStore
         private set
@@ -390,6 +399,9 @@ settingsStore = SettingsStore(this)
         backupManager = BackupManager()
         favoritesStore = FavoritesStore(this)
 watchlistStore = WatchlistStore(this)
+        libraryStore = LibraryStore(this)
+        libraryUpdatesStore = LibraryUpdatesStore(this)
+        libraryUpdatesChecker = LibraryUpdatesChecker(this)
         historyStore = HistoryStore(this)
         bookmarksStore = BookmarksStore(this)
         equalizerStore = EqualizerStore(this)
@@ -402,9 +414,11 @@ syncManager = SyncManager(
             progressStore,
             bookmarksStore,
             settingsStore,
+            libraryStore,
+            libraryUpdatesStore,
         )
 syncManager.start()
-        playerController = PlayerController(this, historyStore, progressStore, bookmarksStore, equalizerStore, settingsStore)
+        playerController = PlayerController(this, historyStore, progressStore, bookmarksStore, libraryStore, libraryUpdatesStore, equalizerStore, settingsStore)
         playerController.nextSeriesBookProvider = { details -> nextSeriesBook(details) }
         playerController.playBook = { book -> resumeBook(book) }
         selfHealIconState()
@@ -421,7 +435,7 @@ syncManager.start()
     private fun selfHealIconState() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
-                AppIconSwitcher.apply(this@AudioBookApplication, settingsStore.appIcon.first())
+                AppIconSwitcher.applyDefault(this@AudioBookApplication)
             }
         }
     }

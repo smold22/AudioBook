@@ -32,7 +32,6 @@ import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.ui.components.bookItems
-import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun NewBooksScreen(navController: NavHostController) {
@@ -71,10 +70,9 @@ fun NewBooksScreen(navController: NavHostController) {
         if (shouldLoadMore) viewModel.loadMore()
     }
 
-    val haze = screenHaze()
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(haze)) {
+        Column(Modifier.fillMaxSize()) {
 
         if (state.books.isEmpty() && !state.loading && state.error == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

@@ -2,22 +2,17 @@ package com.yourapp.audiobook
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.lifecycleScope
 import com.yourapp.audiobook.data.SettingsStore
-import kotlinx.coroutines.launch
 
 /**
  * Точка входа приложения. Режим управления выбирается автоматически
  * по типу устройства: смартфон/планшет — сенсорный экран ([MainActivity]),
- * Android TV — пульт ДУ ([TvActivity]). Ручное переключение доступно в настройках.
+ * Android TV — пульт ДУ ([TvActivity]).
  */
 class LauncherActivity : ComponentActivity() {
 
@@ -27,29 +22,21 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+                android.graphics.Color.argb(0xE6, 0xFF, 0xFB, 0xFE),
+                android.graphics.Color.argb(0xE6, 0x1C, 0x1B, 0x1F),
+            ),
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = true
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val app = application as AudioBookApplication
-        app.prepareLastBookOnLaunch()
-        // Мгновенный роутинг без ожидания DataStore — чтобы не мелькал промежуточный экран.
-        val cachedMode = app.settingsStore.cachedUiMode()
-        if (cachedMode != null) {
-            UiModeRouter.launchForMode(this, cachedMode)
-            return
-        }
-        lifecycleScope.launch {
-            // При первом запуске (режим не выбран) сохраняется автовыбор по устройству.
-            var mode = app.settingsStore.currentUiMode()
-            if (mode == null) {
-                mode = SettingsStore.UI_MODE_AUTO
-                app.settingsStore.setUiMode(mode)
-            }
-            UiModeRouter.launchForMode(this@LauncherActivity, mode)
-        }
+        (application as AudioBookApplication).prepareLastBookOnLaunch()
+        UiModeRouter.launchForMode(this, SettingsStore.UI_MODE_AUTO)
     }
 }

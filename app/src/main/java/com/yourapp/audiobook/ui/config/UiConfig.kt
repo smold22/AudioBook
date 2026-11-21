@@ -55,12 +55,14 @@ enum class NavSection(val route: String, val tvOnly: Boolean = false) {
         fun fromRoute(route: String?): NavSection? = entries.firstOrNull { it.route == route }
 
         /**
-         * Разделы боковой панели Android TV — все и в порядке объявления.
+         * Разделы боковой панели Android TV — все, кроме «Загрузок», в порядке
+         * объявления. Скачивание книг в ТВ-интерфейсе недоступно, поэтому
+         * раздел с загрузками на ТВ не показывается.
          *
          * Порядок и скрытие разделов настраиваются только на смартфоне (на ТВ
          * блок настроек скрыт), поэтому у панели он не зависит.
          */
-        val TV: List<NavSection> = entries
+        val TV: List<NavSection> = entries.filterNot { it == DOWNLOADS }
 
         /** Разделы нижней панели смартфона. */
         val PHONE: List<NavSection> = entries.filterNot { it.tvOnly }

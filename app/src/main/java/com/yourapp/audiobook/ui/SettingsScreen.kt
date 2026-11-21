@@ -11,20 +11,14 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,35 +27,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.FilterAltOff
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Restore
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material.icons.outlined.TextFields
-import androidx.compose.material.icons.outlined.ViewModule
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -73,20 +64,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.hsv
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,8 +78,6 @@ import androidx.navigation.NavHostController
 import com.codekidlabs.storagechooser.Content
 import com.codekidlabs.storagechooser.StorageChooser
 import com.yourapp.audiobook.AudioBookApplication
-import com.yourapp.audiobook.AppIconSwitcher
-import com.yourapp.audiobook.R
 import com.yourapp.audiobook.UiModeRouter
 import com.yourapp.audiobook.data.HomeGenre
 import com.yourapp.audiobook.data.IgnoreSection
@@ -103,32 +85,25 @@ import com.yourapp.audiobook.data.IgnoreSection
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.Genre
 import com.yourapp.audiobook.ui.config.UiConfigSettingsSection
-import com.yourapp.audiobook.ui.theme.AccentPalettes
 import com.yourapp.audiobook.update.UpdateStatus
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class AnixartSettingsRowSpec(
+    val icon: ImageVector,
+    val title: String,
+    val summary: String,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val trailing: (@Composable () -> Unit)? = null,
+)
+
 private val themeOptions = listOf(
     SettingsStore.THEME_SYSTEM to "Системная",
     SettingsStore.THEME_LIGHT to "Светлая",
     SettingsStore.THEME_DARK to "Тёмная",
-)
-
-private val accentOptions = listOf(
-    SettingsStore.ACCENT_DYNAMIC to "Динамический (системный)",
-    SettingsStore.ACCENT_PURPLE to "Фиолетовый",
-    SettingsStore.ACCENT_BLUE to "Синий",
-    SettingsStore.ACCENT_CYAN to "Голубой",
-    SettingsStore.ACCENT_TEAL to "Бирюзовый",
-    SettingsStore.ACCENT_GREEN to "Зелёный",
-    SettingsStore.ACCENT_ORANGE to "Оранжевый",
-    SettingsStore.ACCENT_RED to "Красный",
-    SettingsStore.ACCENT_PINK to "Розовый",
-    SettingsStore.ACCENT_INDIGO to "Индиго",
-    SettingsStore.ACCENT_BROWN to "Коричневый",
 )
 
 private val viewOptions = listOf(
@@ -144,10 +119,12 @@ private val fontOptions = listOf(
     SettingsStore.FONT_VERY_LARGE to "Очень большой",
 )
 
-private val underlayOptions = listOf(
-    SettingsStore.TAB_UNDERLAY_LOW to "Низкая",
-    SettingsStore.TAB_UNDERLAY_DEFAULT to "Стандартная",
-    SettingsStore.TAB_UNDERLAY_HIGH to "Высокая",
+private val wordClippingOptions = listOf(
+    SettingsStore.WORD_CLIPPING_OFF to "Выключено",
+    SettingsStore.WORD_CLIPPING_QUIET to "Тихо (7%)",
+    SettingsStore.WORD_CLIPPING_MEDIUM to "Средне (14%)",
+    SettingsStore.WORD_CLIPPING_LOUD to "Громко (28%)",
+    SettingsStore.WORD_CLIPPING_VERY_LOUD to "Очень громко (56%)",
 )
 
 private enum class BackupAction { BACKUP, RESTORE }
@@ -162,13 +139,10 @@ fun SettingsScreen(navController: NavHostController) {
     var showCacheConfirm by remember { mutableStateOf(false) }
     var cacheCleared by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
-    var showAccentDialog by remember { mutableStateOf(false) }
-    var showIconDialog by remember { mutableStateOf(false) }
     var showViewDialog by remember { mutableStateOf(false) }
     var showHomeGenreDialog by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
-    var showUnderlayDialog by remember { mutableStateOf(false) }
-    var showUiModeDialog by remember { mutableStateOf(false) }
+    var showWordClippingDialog by remember { mutableStateOf(false) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
     var pendingRestorePath by remember { mutableStateOf<String?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
@@ -178,23 +152,20 @@ fun SettingsScreen(navController: NavHostController) {
     val ignoredGenres by app.settingsStore.ignoredFlow(IgnoreSection.GENRE)
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val themeMode by app.settingsStore.themeMode.collectAsStateWithLifecycle(initialValue = SettingsStore.THEME_SYSTEM)
-    val accentColor by app.settingsStore.accentColor.collectAsStateWithLifecycle(initialValue = SettingsStore.ACCENT_DYNAMIC)
-    val appIcon by app.settingsStore.appIcon.collectAsStateWithLifecycle(initialValue = SettingsStore.APP_ICON_DEFAULT)
-    val customAccentHex by app.settingsStore.customAccentColor.collectAsStateWithLifecycle(initialValue = null)
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = SettingsStore.UI_MODE_AUTO)
-    val isTvMode = uiMode == SettingsStore.UI_MODE_TV
+    val tvDevice = remember(context) { UiModeRouter.isTvDevice(context) }
+    val isTvMode = tvDevice
     val resumeOnLaunch by app.settingsStore.resumeOnLaunch.collectAsStateWithLifecycle(initialValue = false)
     val openPlayerOnLaunch by app.settingsStore.openPlayerOnLaunch.collectAsStateWithLifecycle(initialValue = false)
     val viewModeRaw by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
     // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV;
     // в портретном режиме такая настройка отображается как обычная сетка.
     val wideView = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE || isTvMode
-    val tvDevice = remember(context) { UiModeRouter.isTvDevice(context) }
     val viewMode = if (viewModeRaw == SettingsStore.VIEW_GRID3 && !wideView) SettingsStore.VIEW_GRID else viewModeRaw
-    val hideTabLabels by app.settingsStore.hideTabLabels.collectAsStateWithLifecycle(initialValue = false)
     val homeGenres by app.settingsStore.homeGenres.collectAsStateWithLifecycle(initialValue = emptyList())
     val fontMode by app.settingsStore.fontScale.collectAsStateWithLifecycle(initialValue = SettingsStore.FONT_MEDIUM)
-    val tabUnderlayHeight by app.settingsStore.tabUnderlayHeight.collectAsStateWithLifecycle(initialValue = SettingsStore.TAB_UNDERLAY_DEFAULT)
+    val wordClippingLevel by app.settingsStore.preventWordClipping.collectAsStateWithLifecycle(
+        initialValue = SettingsStore.WORD_CLIPPING_OFF,
+    )
     val hideFemaleAuthors by app.settingsStore.hideFemaleAuthors.collectAsStateWithLifecycle(initialValue = false)
     val closeOnBackLongPress by app.settingsStore.closeOnBackLongPress.collectAsStateWithLifecycle(initialValue = false)
     val versionName = remember {
@@ -401,22 +372,28 @@ fun SettingsScreen(navController: NavHostController) {
         }
     }
     val themeLabel = themeOptions.firstOrNull { it.first == themeMode }?.second ?: "Системная"
-    val accentLabel = when (accentColor) {
-        SettingsStore.ACCENT_CUSTOM -> "Свой цвет"
-        else -> accentOptions.firstOrNull { it.first == accentColor }?.second
-            ?: accentOptions.first().second
-    }
     val viewLabel = when {
         viewMode == SettingsStore.VIEW_GRID && isTvMode -> "Сетка в 2 столбца"
         viewMode == SettingsStore.VIEW_GRID3 && isTvMode -> "Столбцы"
         else -> viewOptions.firstOrNull { it.first == viewMode }?.second ?: "Список"
    }
     val fontLabel = fontOptions.firstOrNull { it.first == fontMode }?.second ?: "Средний"
-    val underlayLabel = underlayOptions.firstOrNull { it.first == tabUnderlayHeight }?.second ?: "Стандартная"
-    val uiModeLabel = when (uiMode) {
-        SettingsStore.UI_MODE_TV -> "Android TV (пульт ДУ)"
-        SettingsStore.UI_MODE_TOUCH -> "Сенсорный экран"
-        else -> "Авто (по типу устройства)"
+    val wordClippingLabel = wordClippingOptions
+        .firstOrNull { it.first == wordClippingLevel }?.second ?: "Выключено"
+    val settingsDark = when (themeMode) {
+        SettingsStore.THEME_DARK -> true
+        SettingsStore.THEME_LIGHT -> false
+        else -> isSystemInDarkTheme()
+    }
+    val settingsColors = AnixartSettingsColors(settingsDark)
+    val updateSubtitle = when (val s = updateStatus) {
+        is UpdateStatus.Idle -> "Проверить наличие новой версии"
+        is UpdateStatus.Checking -> "Проверка обновлений…"
+        is UpdateStatus.UpToDate -> "У вас последняя версия"
+        is UpdateStatus.Available -> "Доступна версия ${s.info.versionName} — нажмите"
+        is UpdateStatus.Downloading -> if (s.percent >= 0) "Скачивание… ${s.percent}%" else "Скачивание…"
+        is UpdateStatus.Ready -> "Обновление скачано — нажмите, чтобы установить"
+        is UpdateStatus.Failed -> s.message
     }
 
     fun restoreNow(path: String) {
@@ -437,482 +414,283 @@ fun SettingsScreen(navController: NavHostController) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .hazeSource(screenHaze())
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Spacer(Modifier.height(GlassHeaderHeight))
-            
-            Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { pickFolder.launch(null) }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Folder, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Папка для скачанных книг", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    folderName ?: "По умолчанию — папка Audiobook",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showThemeDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Тема оформления", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    themeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        if (!tvDevice) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showAccentDialog = true }
-                    .tvFocus()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val accentPreview = when {
-                    accentColor == SettingsStore.ACCENT_CUSTOM -> {
-                        customAccentHex?.toLongOrNull(16)?.toInt()?.let { Color(it) }
-                    }
-                    else -> AccentPalettes[accentColor]?.let {
-                        if (isSystemInDarkTheme()) it.darkPrimary else it.lightPrimary
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Акцентный цвет", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        accentLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(accentPreview ?: MaterialTheme.colorScheme.primary),
-                )
-            }
-            
-        }
-        // Иконка лаунчера на ТВ не нужна: иконки нет на главном экране,
-        // а смена занимает место в списке настроек.
-        if (!tvDevice) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showIconDialog = true }
-                    .tvFocus()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Иконка приложения", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        AppIconSwitcher.options.firstOrNull { it.key == appIcon }?.label ?: "Стандартная",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Image(
-                    painter = painterResource(
-                        AppIconSwitcher.options.firstOrNull { it.key == appIcon }?.res ?: R.mipmap.ic_launcher,
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(6.dp)),
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showUiModeDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Tv, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Режим управления", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    uiModeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showViewDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.ViewModule, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Вид", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    viewLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showHomeGenreDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Category, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Жанр на главной", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    homeGenres.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name } ?: "Все книги",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        // На ТВ нижней панели нет: разделы живут в боковой панели, и подписи
-        // там не отключаются.
-        if (!tvDevice) {
-            SettingsToggleRow(
-                title = "Скрыть подписи вкладок",
-                subtitle = "На нижней панели останутся только значки",
-                checked = hideTabLabels,
-                onCheckedChange = { scope.launch { app.settingsStore.setHideTabLabels(it) } },
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showFontDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.TextFields, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Шрифт", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    fontLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        if (!tvDevice) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showUnderlayDialog = true }
-                    .tvFocus()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Outlined.ViewModule, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Высота подложки вкладок", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        underlayLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            
-        }
-        // Форма обложек, плотность списков, элементы плеера, порядок и
-        // состав разделов навигации, стартовый экран. Состояние приходит из
-        // LocalUiConfig, поэтому предпросмотр и обычные экраны согласованы.
-        // На ТВ всё это лишнее: нижней панели нет, а порядок разделов виден
-        // в боковой навигации.
-        if (!tvDevice) {
-            UiConfigSettingsSection()
-        }
-        SettingsToggleRow(
-            title = "Воспроизводить последнюю книгу при запуске",
-            subtitle = "При открытии приложения автоматически продолжится прослушивание последней книги",
-            checked = resumeOnLaunch,
-            onCheckedChange = { scope.launch { app.settingsStore.setResumeOnLaunch(it) } },
+    val generalRows = ArrayList<AnixartSettingsRowSpec>()
+    if (downloadsAvailable) {
+        generalRows += AnixartSettingsRowSpec(
+            icon = Icons.Filled.Folder,
+            title = "Папка для скачанных книг",
+            summary = folderName ?: "По умолчанию — папка Audiobook",
+            onClick = { pickFolder.launch(null) },
         )
-        
-        SettingsToggleRow(
-            title = "Открывать окно плеера при запуске",
-            subtitle = "При открытии приложения сразу откроется экран плеера с последней книгой",
-            checked = openPlayerOnLaunch,
-            onCheckedChange = { scope.launch { app.settingsStore.setOpenPlayerOnLaunch(it) } },
+    }
+    generalRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.ViewModule,
+        title = "Вид",
+        summary = viewLabel,
+        onClick = { showViewDialog = true },
+    )
+    generalRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Category,
+        title = "Жанр на главной",
+        summary = homeGenres.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name } ?: "Все книги",
+        onClick = { showHomeGenreDialog = true },
+    )
+    generalRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.TextFields,
+        title = "Шрифт",
+        summary = fontLabel,
+        onClick = { showFontDialog = true },
+    )
+    generalRows += AnixartSettingsRowSpec(
+        icon = Icons.AutoMirrored.Filled.VolumeUp,
+        title = "Предотвращение обрезания слов",
+        summary = wordClippingLabel,
+        onClick = { showWordClippingDialog = true },
+    )
+
+    val behaviorRows = ArrayList<AnixartSettingsRowSpec>()
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.PlayCircle,
+        title = "Воспроизводить последнюю книгу при запуске",
+        summary = "При открытии приложения автоматически продолжится прослушивание последней книги",
+        onClick = {
+            scope.launch { app.settingsStore.setResumeOnLaunch(!resumeOnLaunch) }
+        },
+        trailing = { SettingsToggleIndicator(resumeOnLaunch, isTvMode, settingsColors) },
+    )
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.PlayArrow,
+        title = "Открывать окно плеера при запуске",
+        summary = "При открытии приложения сразу откроется экран плеера с последней книгой",
+        onClick = {
+            scope.launch { app.settingsStore.setOpenPlayerOnLaunch(!openPlayerOnLaunch) }
+        },
+        trailing = { SettingsToggleIndicator(openPlayerOnLaunch, isTvMode, settingsColors) },
+    )
+    if (!tvDevice) {
+        behaviorRows += AnixartSettingsRowSpec(
+            icon = Icons.Filled.Close,
+            title = "Закрывать приложение нажатием «Назад»",
+            summary = "Нажатие «Назад» на главных экранах полностью закроет приложение",
+            onClick = {
+                scope.launch { app.settingsStore.setCloseOnBackLongPress(!closeOnBackLongPress) }
+            },
+            trailing = { SettingsToggleIndicator(closeOnBackLongPress, isTvMode, settingsColors) },
         )
-        
-        // На ТВ «Назад» закрывает приложение и без этой настройки, а длинное
-        // нажатие на пульте до раздела не доходит.
-        if (!tvDevice) {
-            SettingsToggleRow(
-                title = "Закрывать приложение нажатием «Назад»",
-                subtitle = "Нажатие «Назад» на главных экранах полностью закроет приложение",
-                checked = closeOnBackLongPress,
-                onCheckedChange = { scope.launch { app.settingsStore.setCloseOnBackLongPress(it) } },
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showHiddenGenresDialog = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.FilterAltOff, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Скрывать жанры", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    if (ignoredGenres.isEmpty()) "Книги таких жанров не показывать" else "В списке: ${ignoredGenres.size}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        SettingsToggleRow(
-            title = "Скрывать авторов-женщин",
-            subtitle = "Определяется по имени и фамилии (например, Анна Иванова). Возможны ошибки на редких именах",
-            checked = hideFemaleAuthors,
-            onCheckedChange = { scope.launch { app.settingsStore.setHideFemaleAuthors(it) } },
-        )
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !backupBusy) { onBackupClick() }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Создать резервную копию", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Сохранить избранное, историю и прогресс в JSON-файл",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !backupBusy) { onRestoreClick() }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Восстановить из файла", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Загрузить избранное, историю и позиции из копии",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        backupMessage?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    runCatching {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/listen_everyone"))
-                        context.startActivity(intent)
-                    }
-                }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.Send, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Связаться в Telegram", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "@listen_everyone — поддержка и обратная связь по приложению",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showCacheConfirm = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Очистить кеш", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Удалить временные файлы обложек и страниц",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (cacheCleared) {
-            Text(
-                "Кеш очищен",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showClearConfirm = true }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(end = 16.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text("Очистить прогресс прослушивания", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    "Удалить сохранённые позиции всех книг",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (clearDone) {
-            Text(
-                "Прогресс очищен",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        
-        val updateSubtitle = when (val s = updateStatus) {
-            is UpdateStatus.Idle -> "Проверить наличие новой версии"
-            is UpdateStatus.Checking -> "Проверка обновлений…"
-            is UpdateStatus.UpToDate -> "У вас последняя версия"
-            is UpdateStatus.Available -> "Доступна версия ${s.info.versionName} — нажмите"
-            is UpdateStatus.Downloading -> if (s.percent >= 0) "Скачивание… ${s.percent}%" else "Скачивание…"
-            is UpdateStatus.Ready -> "Обновление скачано — нажмите, чтобы установить"
-            is UpdateStatus.Failed -> s.message
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    when (val s = app.updateManager.status.value) {
-                        is UpdateStatus.Ready -> app.updateManager.requestInstallPrompt()
-                        else -> app.updateManager.checkForUpdates(auto = false)
-                    }
-                }
-                .tvFocus()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.padding(end = 16.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Обновление приложения", style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    updateSubtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val downloading = updateStatus as? UpdateStatus.Downloading
-                if (downloading != null) {
-                    if (downloading.percent >= 0) {
-                        LinearProgressIndicator(
-                            progress = { downloading.percent / 100f },
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        )
-                    }
-                }
-            }
-            when (val s = updateStatus) {
-                is UpdateStatus.Checking -> CircularProgressIndicator(
+    }
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.FilterAltOff,
+        title = "Скрывать жанры",
+        summary = if (ignoredGenres.isEmpty()) {
+            "Книги таких жанров не показывать"
+        } else {
+            "В списке: ${ignoredGenres.size}"
+        },
+        onClick = { showHiddenGenresDialog = true },
+    )
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Person,
+        title = "Скрывать авторов-женщин",
+        summary = "Определяется по имени и фамилии (например, Анна Иванова). Возможны ошибки на редких именах",
+        onClick = {
+            scope.launch { app.settingsStore.setHideFemaleAuthors(!hideFemaleAuthors) }
+        },
+        trailing = { SettingsToggleIndicator(hideFemaleAuthors, isTvMode, settingsColors) },
+    )
+
+    val updateTrailing: (@Composable () -> Unit)? = when (val s = updateStatus) {
+        is UpdateStatus.Checking -> {
+            {
+                CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                 )
-                is UpdateStatus.Downloading ->
-                    if (s.percent >= 0) Text(
-                        "${s.percent}%",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                else -> Spacer(Modifier.size(20.dp))
             }
         }
-        Spacer(Modifier.height(16.dp))
-        versionName?.let {
-            Text(
-                "Версия $it",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            )
+        is UpdateStatus.Downloading -> {
+            {
+                if (s.percent >= 0) {
+                    Text(
+                        "${s.percent}%",
+                        color = settingsColors.summary,
+                        fontSize = 14.sp,
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(GlassBottomClearance))
+        else -> null
+    }
+    val dataRows = ArrayList<AnixartSettingsRowSpec>()
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Backup,
+        title = "Создать резервную копию",
+        summary = "Сохранить избранное, историю и прогресс в JSON-файл",
+        enabled = !backupBusy,
+        onClick = { onBackupClick() },
+    )
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Restore,
+        title = "Восстановить из файла",
+        summary = "Загрузить избранное, историю и позиции из копии",
+        enabled = !backupBusy,
+        onClick = { onRestoreClick() },
+    )
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Send,
+        title = "Связаться в Telegram",
+        summary = "@listen_everyone — поддержка и обратная связь по приложению",
+        onClick = {
+            runCatching {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/listen_everyone"))
+                context.startActivity(intent)
+            }
+        },
+    )
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.CleaningServices,
+        title = "Очистить кеш",
+        summary = "Удалить временные файлы обложек и страниц",
+        onClick = { showCacheConfirm = true },
+    )
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Delete,
+        title = "Очистить прогресс прослушивания",
+        summary = "Удалить сохранённые позиции всех книг",
+        onClick = { showClearConfirm = true },
+    )
+    dataRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.SystemUpdate,
+        title = "Обновление приложения",
+        summary = updateSubtitle,
+        onClick = {
+            when (val s = app.updateManager.status.value) {
+                is UpdateStatus.Ready -> app.updateManager.requestInstallPrompt()
+                else -> app.updateManager.checkForUpdates(auto = false)
+            }
+        },
+        trailing = updateTrailing,
+    )
+
+    Box(Modifier.fillMaxSize().background(settingsColors.screen)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // 64.dp app bar + 16.dp top padding, как в fragment_preference.xml.
+            Spacer(Modifier.height(80.dp))
+
+            AnixartPreferenceGroup(count = 1) { index ->
+                AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.Palette, settingsColors) },
+                    title = "Тема оформления",
+                    summary = themeLabel,
+                    index = index,
+                    count = 1,
+                    colors = settingsColors,
+                    onClick = { showThemeDialog = true },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            AnixartPreferenceGroup(count = generalRows.size) { index ->
+                val row = generalRows[index]
+                AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(row.icon, settingsColors) },
+                    title = row.title,
+                    summary = row.summary,
+                    index = index,
+                    count = generalRows.size,
+                    colors = settingsColors,
+                    enabled = row.enabled,
+                    onClick = row.onClick,
+                    trailing = row.trailing,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            if (!tvDevice) {
+                UiConfigSettingsSection(
+                    colors = settingsColors,
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+
+            AnixartPreferenceGroup(count = behaviorRows.size) { index ->
+                val row = behaviorRows[index]
+                AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(row.icon, settingsColors) },
+                    title = row.title,
+                    summary = row.summary,
+                    index = index,
+                    count = behaviorRows.size,
+                    colors = settingsColors,
+                    enabled = row.enabled,
+                    onClick = row.onClick,
+                    trailing = row.trailing,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+
+            AnixartPreferenceGroup(count = dataRows.size) { index ->
+                val row = dataRows[index]
+                AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(row.icon, settingsColors) },
+                    title = row.title,
+                    summary = row.summary,
+                    index = index,
+                    count = dataRows.size,
+                    colors = settingsColors,
+                    enabled = row.enabled,
+                    onClick = row.onClick,
+                    trailing = row.trailing,
+                )
+            }
+
+            backupMessage?.let {
+                Text(
+                    it,
+                    color = settingsColors.summary,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.02.em,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+            if (cacheCleared || clearDone) {
+                Text(
+                    if (cacheCleared) "Кэш очищен" else "История очищена",
+                    color = settingsColors.summary,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.02.em,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            versionName?.let {
+                Text(
+                    "Версия $it",
+                    color = settingsColors.summary,
+                    fontSize = 13.sp,
+                    letterSpacing = 0.02.em,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(GlassBottomClearance))
+        }
+
+        AnixartSettingsHeader(
+            title = "Настройки",
+            colors = settingsColors,
+            onBack = { navController.popBackStack() },
+        )
     }
 
     if (showThemeDialog) {
@@ -943,70 +721,6 @@ fun SettingsScreen(navController: NavHostController) {
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Готово")
-                }
-            },
-        )
-    }
-
-    if (showAccentDialog) {
-        AccentColorDialog(
-            currentAccent = accentColor,
-            currentCustomHex = customAccentHex,
-            onDismiss = { showAccentDialog = false },
-            onApply = { accent, customArgb ->
-                scope.launch {
-                    app.settingsStore.setAccentColor(accent)
-                    if (accent == SettingsStore.ACCENT_CUSTOM && customArgb != null) {
-                        app.settingsStore.setCustomAccentColor(customArgb)
-                    }
-                }
-                showAccentDialog = false
-            },
-        )
-    }
-
-    if (showIconDialog) {
-        AlertDialog(
-            onDismissRequest = { showIconDialog = false },
-            title = { Text("Иконка приложения") },
-            text = {
-                Column {
-                    AppIconSwitcher.options.forEach { option ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    scope.launch { app.settingsStore.setAppIcon(option.key) }
-                                    AppIconSwitcher.apply(context, option.key)
-                                    showIconDialog = false
-                                }
-                                .tvFocus()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Image(
-                                painter = painterResource(option.res),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(6.dp)),
-                            )
-                            Text(
-                                option.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f).padding(start = 12.dp),
-                            )
-                            RadioButton(
-                                selected = appIcon == option.key,
-                                onClick = {},
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showIconDialog = false }) {
                     Text("Готово")
                 }
             },
@@ -1063,6 +777,7 @@ fun SettingsScreen(navController: NavHostController) {
     if (showHomeGenreDialog) {
         HomeGenreDialog(
             current = homeGenres,
+            colors = settingsColors,
             onDismiss = { showHomeGenreDialog = false },
             onCommit = { genres ->
                 scope.launch { app.settingsStore.setHomeGenres(genres) }
@@ -1104,18 +819,25 @@ fun SettingsScreen(navController: NavHostController) {
         )
     }
 
-    if (showUnderlayDialog) {
+    if (showWordClippingDialog) {
         AlertDialog(
-            onDismissRequest = { showUnderlayDialog = false },
-            title = { Text("Высота подложки вкладок") },
+            onDismissRequest = { showWordClippingDialog = false },
+            title = { Text("Предотвращение обрезания слов") },
             text = {
                 Column {
-                    underlayOptions.forEach { (mode, label) ->
+                    Text(
+                        "Тихий шум не даёт Bluetooth-устройствам обрывать начало слов. " +
+                            "Включается, когда громкость ниже выбранного уровня.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    wordClippingOptions.forEach { (mode, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    scope.launch { app.settingsStore.setTabUnderlayHeight(mode) }
+                                    scope.launch { app.settingsStore.setPreventWordClipping(mode) }
                                 }
                                 .tvFocus()
                                 .padding(vertical = 8.dp),
@@ -1123,67 +845,15 @@ fun SettingsScreen(navController: NavHostController) {
                         ) {
                             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             RadioButton(
-                                selected = tabUnderlayHeight == mode,
-                                onClick = { scope.launch { app.settingsStore.setTabUnderlayHeight(mode) } },
+                                selected = wordClippingLevel == mode,
+                                onClick = { scope.launch { app.settingsStore.setPreventWordClipping(mode) } },
                             )
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showUnderlayDialog = false }) {
-                    Text("Готово")
-                }
-            },
-        )
-    }
-
-    if (showUiModeDialog) {
-        AlertDialog(
-            onDismissRequest = { showUiModeDialog = false },
-            title = { Text("Режим управления") },
-            text = {
-                Column {
-                    val options = listOf(
-                        SettingsStore.UI_MODE_AUTO to "Авто (по типу устройства)",
-                        SettingsStore.UI_MODE_TOUCH to "Сенсорный экран",
-                        SettingsStore.UI_MODE_TV to "Android TV (пульт ДУ)",
-                    )
-                    options.forEach { (mode, label) ->
-                        val switchMode = {
-                            scope.launch {
-                                if (mode != uiMode) {
-                                    app.settingsStore.setUiMode(mode)
-                                    UiModeRouter.launchForMode(context, mode)
-                                }
-                            }
-                            showUiModeDialog = false
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(onClick = switchMode)
-                                .tvFocus()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            RadioButton(
-                                selected = uiMode == mode || (uiMode == null && mode == SettingsStore.UI_MODE_AUTO),
-                                onClick = switchMode,
-                            )
-                        }
-                    }
-                    Text(
-                        "В режиме «Авто» тип определяется по устройству (Android TV — пульт ДУ, остальные — сенсорный экран). " +
-                            "В ТВ-режиме элементы получают синюю обводку при навигации с пульта.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showUiModeDialog = false }) {
+                TextButton(onClick = { showWordClippingDialog = false }) {
                     Text("Готово")
                 }
             },
@@ -1248,6 +918,7 @@ fun SettingsScreen(navController: NavHostController) {
     if (showHiddenGenresDialog) {
         HiddenGenresDialog(
             ignoredGenres = ignoredGenres,
+            colors = settingsColors,
             onToggle = { name ->
                 scope.launch {
                     val existing = ignoredGenres.firstOrNull {
@@ -1285,53 +956,22 @@ fun SettingsScreen(navController: NavHostController) {
             },
         )
     }
-
-    GlassHeader(
-        modifier = Modifier.align(Alignment.TopCenter),
-    ) {
-        IconButton(onClick = { navController.popBackStack() }) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
-        }
-        Text("Настройки", style = MaterialTheme.typography.titleLarge)
-    }
-    }
 }
 
 /**
- * Строка настройки-переключателя. На ТВ фокусируется вся строка, а чекбокс
- * остаётся индикатором: отдельно он не ловит фокус, и стрелка вниз проскакивала
- * сразу на следующую строку. На телефоне переключатель нажимается сам.
+ * Индикатор переключателя внутри строки Anixart: нажатие обрабатывает вся
+ * строка, сам виджет остаётся только индикатором и не забирает фокус.
  */
 @Composable
-private fun SettingsToggleRow(
-    title: String,
-    subtitle: String,
+private fun SettingsToggleIndicator(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    isTvMode: Boolean,
+    colors: AnixartSettingsColors,
 ) {
-    val context = LocalContext.current
-    val tvDevice = remember(context) { UiModeRouter.isTvDevice(context) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (tvDevice) Modifier.clickable { onCheckedChange(!checked) } else Modifier)
-            .tvFocus()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (tvDevice) {
-            Checkbox(checked = checked, onCheckedChange = null)
-        } else {
-            Switch(checked = checked, onCheckedChange = onCheckedChange)
-        }
+    if (isTvMode) {
+        AnixartCheckbox(checked = checked, colors = colors)
+    } else {
+        AnixartSwitch(checked = checked, colors = colors)
     }
 }
 
@@ -1342,6 +982,7 @@ private fun SettingsToggleRow(
 @Composable
 private fun HomeGenreDialog(
     current: List<HomeGenre>,
+    colors: AnixartSettingsColors,
     onDismiss: () -> Unit,
     onCommit: (List<HomeGenre>) -> Unit,
 ) {
@@ -1387,8 +1028,9 @@ private fun HomeGenreDialog(
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(
+                    AnixartCheckbox(
                         checked = current.isEmpty(),
+                        colors = colors,
                         onCheckedChange = { onCommit(emptyList()) },
                     )
                     Text("Все книги", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -1428,8 +1070,9 @@ private fun HomeGenreDialog(
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Checkbox(
+                                    AnixartCheckbox(
                                         checked = checked,
+                                        colors = colors,
                                         onCheckedChange = { toggle(genre) },
                                     )
                                     Text(
@@ -1458,8 +1101,9 @@ private fun HomeGenreDialog(
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Checkbox(
+                                        AnixartCheckbox(
                                             checked = true,
+                                            colors = colors,
                                             onCheckedChange = { removeByName(entry.name) },
                                         )
                                         Text(
@@ -1504,6 +1148,7 @@ private fun HomeGenreDialog(
 @Composable
 private fun HiddenGenresDialog(
     ignoredGenres: Set<String>,
+    colors: AnixartSettingsColors,
     onToggle: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1559,8 +1204,9 @@ private fun HiddenGenresDialog(
                                         .padding(vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Checkbox(
+                                    AnixartCheckbox(
                                         checked = checked,
+                                        colors = colors,
                                         onCheckedChange = { onToggle(genre.name) },
                                     )
                                     Text(
@@ -1589,8 +1235,9 @@ private fun HiddenGenresDialog(
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Checkbox(
+                                        AnixartCheckbox(
                                             checked = true,
+                                            colors = colors,
                                             onCheckedChange = { onToggle(name) },
                                         )
                                         Text(
@@ -1626,356 +1273,4 @@ private fun HiddenGenresDialog(
             }
         },
     )
-}
-
-/** Круглый образец цвета с подписью для палитры акцентных цветов. */
-@Composable
-private fun AccentSwatch(
-    accent: String,
-    color: Color,
-    selected: Boolean,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .tvFocus()
-            .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(color)
-                .border(
-                    width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = label,
-                    tint = Color.White,
-                )
-            }
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/** Преобразование цвета в HSV (оттенок, насыщенность, яркость). */
-private fun colorToHsv(color: Color): FloatArray {
-    val r = color.red
-    val g = color.green
-    val b = color.blue
-    val max = maxOf(r, g, b)
-    val min = minOf(r, g, b)
-    val delta = max - min
-    val hue = when {
-        delta == 0f -> 0f
-        max == r -> 60f * (((g - b) / delta) % 6f)
-        max == g -> 60f * (((b - r) / delta) + 2f)
-        else -> 60f * (((r - g) / delta) + 4f)
-    }.let { if (it < 0f) it + 360f else it }
-    val sat = if (max == 0f) 0f else delta / max
-    return floatArrayOf(hue, sat, max)
-}
-
-/** Диалог выбора акцентного цвета: системный, палитра с прозрачностью и быстрые цвета. */
-@Composable
-private fun AccentColorDialog(
-    currentAccent: String,
-    currentCustomHex: String?,
-    onDismiss: () -> Unit,
-    onApply: (accent: String, customArgb: Int?) -> Unit,
-) {
-    var pendingAccent by remember { mutableStateOf(currentAccent) }
-    val initialColor = if (currentAccent == SettingsStore.ACCENT_CUSTOM) {
-        currentCustomHex?.toLongOrNull(16)?.toInt()?.let { Color(it) }
-    } else {
-        AccentPalettes[currentAccent]?.lightPrimary
-    } ?: Color.hsv(270f, 0.6f, 0.8f, 1f)
-    val initialHsv = remember(initialColor) { colorToHsv(initialColor) }
-    var hue by remember { mutableStateOf(initialHsv[0]) }
-    var sat by remember { mutableStateOf(initialHsv[1]) }
-    var value by remember { mutableStateOf(initialHsv[2]) }
-    var alpha by remember { mutableStateOf(initialColor.alpha) }
-    val customColor = remember(hue, sat, value, alpha) { Color.hsv(hue, sat, value, alpha) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Акцентный цвет") },
-        text = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 480.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    AccentSwatch(
-                        accent = SettingsStore.ACCENT_DYNAMIC,
-                        color = MaterialTheme.colorScheme.primary,
-                        selected = pendingAccent == SettingsStore.ACCENT_DYNAMIC,
-                        label = "Системный",
-                        onClick = { pendingAccent = SettingsStore.ACCENT_DYNAMIC },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Палитра", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                SaturationValueArea(
-                    hueColor = Color.hsv(hue, 1f, 1f),
-                    sat = sat,
-                    value = value,
-                    onChange = { s, v ->
-                        sat = s
-                        value = v
-                        pendingAccent = SettingsStore.ACCENT_CUSTOM
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
-                HueBar(
-                    hue = hue,
-                    onHueChange = { h ->
-                        hue = h
-                        pendingAccent = SettingsStore.ACCENT_CUSTOM
-                    },
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Прозрачность",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        "${(alpha * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                AlphaBar(
-                    alpha = alpha,
-                    color = Color.hsv(hue, sat, value, 1f),
-                    onAlphaChange = { a ->
-                        alpha = a
-                        pendingAccent = SettingsStore.ACCENT_CUSTOM
-                    },
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ColorPreview(customColor)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Выбранный цвет", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            String.format("#%08X", customColor.toArgb()),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Быстрый выбор", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(4.dp))
-                accentOptions
-                    .filter { it.first != SettingsStore.ACCENT_DYNAMIC }
-                    .chunked(4)
-                    .forEach { rowAccents ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            rowAccents.forEach { (accent, label) ->
-                                AccentSwatch(
-                                    accent = accent,
-                                    color = AccentPalettes[accent]?.let {
-                                        if (isSystemInDarkTheme()) it.darkPrimary else it.lightPrimary
-                                    } ?: MaterialTheme.colorScheme.primary,
-                                    selected = pendingAccent == accent,
-                                    label = label,
-                                    onClick = { pendingAccent = accent },
-                                )
-                            }
-                        }
-                    }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "«Системный» использует цвет Android 12+ (из обоев), на старых версиях — фиолетовый",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val customArgb = if (pendingAccent == SettingsStore.ACCENT_CUSTOM) {
-                    customColor.toArgb()
-                } else {
-                    null
-                }
-                onApply(pendingAccent, customArgb)
-            }) {
-                Text("Готово")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Отмена")
-            }
-        },
-    )
-}
-
-/** Область насыщенности и яркости выбранного оттенка. */
-@Composable
-private fun SaturationValueArea(
-    hueColor: Color,
-    sat: Float,
-    value: Float,
-    onChange: (sat: Float, value: Float) -> Unit,
-) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(1.6f)
-            .clip(RoundedCornerShape(12.dp))
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    onChange(
-                        (change.position.x / size.width).coerceIn(0f, 1f),
-                        1f - (change.position.y / size.height).coerceIn(0f, 1f),
-                    )
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { pos ->
-                    onChange(
-                        (pos.x / size.width).coerceIn(0f, 1f),
-                        1f - (pos.y / size.height).coerceIn(0f, 1f),
-                    )
-                }
-            },
-    ) {
-        drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
-        val x = sat * size.width
-        val y = (1f - value) * size.height
-        drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(x, y))
-        drawCircle(Color.Black, radius = 9.dp.toPx(), center = Offset(x, y), style = Stroke(2.dp.toPx()))
-    }
-}
-
-/** Горизонтальная полоса оттенков 0–360. */
-@Composable
-private fun HueBar(hue: Float, onHueChange: (Float) -> Unit) {
-    val gradientColors = remember {
-        (0..360 step 12).map { Color.hsv(it.toFloat(), 1f, 1f) }
-    }
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    onHueChange((change.position.x / size.width).coerceIn(0f, 1f) * 360f)
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { pos ->
-                    onHueChange((pos.x / size.width).coerceIn(0f, 1f) * 360f)
-                }
-            },
-    ) {
-        drawRect(Brush.horizontalGradient(gradientColors))
-        val x = (hue / 360f) * size.width
-        drawCircle(Color.White, radius = 8.dp.toPx(), center = Offset(x, size.height / 2))
-        drawCircle(Color.Black, radius = 8.dp.toPx(), center = Offset(x, size.height / 2), style = Stroke(2.dp.toPx()))
-    }
-}
-
-/** Ползунок прозрачности выбранного цвета. */
-@Composable
-private fun AlphaBar(alpha: Float, color: Color, onAlphaChange: (Float) -> Unit) {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    onAlphaChange((change.position.x / size.width).coerceIn(0f, 1f))
-                }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures { pos ->
-                    onAlphaChange((pos.x / size.width).coerceIn(0f, 1f))
-                }
-            },
-    ) {
-        val cell = 6.dp.toPx()
-        var x = 0f
-        while (x < size.width) {
-            var y = 0f
-            while (y < size.height) {
-                val idx = ((x / cell).toInt() + (y / cell).toInt()) % 2
-                drawRect(
-                    color = if (idx == 0) Color(0xFF9E9E9E) else Color(0xFFE0E0E0),
-                    topLeft = Offset(x, y),
-                    size = Size(cell, cell),
-                )
-                y += cell
-            }
-            x += cell
-        }
-        drawRect(Brush.horizontalGradient(listOf(Color.Transparent, color)))
-        val thumbX = alpha * size.width
-        drawCircle(Color.White, radius = 8.dp.toPx(), center = Offset(thumbX, size.height / 2))
-        drawCircle(Color.Black, radius = 8.dp.toPx(), center = Offset(thumbX, size.height / 2), style = Stroke(2.dp.toPx()))
-    }
-}
-
-/** Кружок предпросмотра цвета на шахматном фоне (видна прозрачность). */
-@Composable
-private fun ColorPreview(color: Color) {
-    Canvas(
-        modifier = Modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-    ) {
-        val cell = 6.dp.toPx()
-        var x = 0f
-        while (x < size.width) {
-            var y = 0f
-            while (y < size.height) {
-                val idx = ((x / cell).toInt() + (y / cell).toInt()) % 2
-                drawRect(
-                    color = if (idx == 0) Color(0xFF9E9E9E) else Color(0xFFE0E0E0),
-                    topLeft = Offset(x, y),
-                    size = Size(cell, cell),
-                )
-                y += cell
-            }
-            x += cell
-        }
-        drawCircle(color)
-    }
 }

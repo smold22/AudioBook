@@ -10,10 +10,12 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.yourapp.audiobook.UiModeRouter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
@@ -23,10 +25,6 @@ class SettingsStore(context: Context) {
     private val appContext = context.applicationContext
 
     private val gson = Gson()
-
-    /** Быстрое зеркало режима управления для мгновенного роутинга при запуске. */
-    private val uiModeMirror =
-        appContext.getSharedPreferences("ui_mode_mirror", Context.MODE_PRIVATE)
 
     private val changeSignal = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
 
@@ -39,20 +37,14 @@ class SettingsStore(context: Context) {
     private val resumeOnLaunchKey = booleanPreferencesKey("resume_on_launch")
     private val openPlayerOnLaunchKey = booleanPreferencesKey("open_player_on_launch")
     private val viewModeKey = stringPreferencesKey("view_mode")
-    private val hideTabLabelsKey = booleanPreferencesKey("hide_tab_labels")
-    private val tabUnderlayHeightKey = stringPreferencesKey("tab_underlay_height")
     private val fontScaleKey = stringPreferencesKey("font_scale")
     private val hideFemaleAuthorsKey = booleanPreferencesKey("hide_female_authors")
     private val closeOnBackLongPressKey = booleanPreferencesKey("close_on_back_long_press")
-    private val uiModeKey = stringPreferencesKey("ui_mode")
-    private val accentColorKey = stringPreferencesKey("accent_color")
-    private val customAccentColorKey = stringPreferencesKey("custom_accent_color")
     private val hiddenSourcesKey = stringSetPreferencesKey("hidden_sources")
     private val homeGenresKey = stringPreferencesKey("home_genres")
     private val homeGenreSourceKey = stringPreferencesKey("home_genre_source")
     private val homeGenreUrlKey = stringPreferencesKey("home_genre_url")
     private val homeGenreNameKey = stringPreferencesKey("home_genre_name")
-    private val appIconKey = stringPreferencesKey("app_icon")
     private val playbackSpeedKey = floatPreferencesKey("playback_speed")
 
     // Кастомизация интерфейса. Строки (а не числа и не множества) — чтобы
@@ -65,6 +57,7 @@ class SettingsStore(context: Context) {
     private val hiddenSectionsKey = stringPreferencesKey("hidden_sections")
     private val startSectionKey = stringPreferencesKey("start_section")
     private val sleepTimerFadeKey = intPreferencesKey("sleep_timer_fade_seconds")
+    private val preventWordClippingKey = intPreferencesKey("prevent_word_clipping")
 
     val downloadFolder: Flow<String?> =
         appContext.settingsDataStore.data.map { it[folderKey] }
@@ -84,12 +77,6 @@ class SettingsStore(context: Context) {
     val viewMode: Flow<String> =
         appContext.settingsDataStore.data.map { it[viewModeKey] ?: VIEW_LIST }
 
-    val hideTabLabels: Flow<Boolean> =
-        appContext.settingsDataStore.data.map { it[hideTabLabelsKey] ?: false }
-
-    val tabUnderlayHeight: Flow<String> =
-        appContext.settingsDataStore.data.map { it[tabUnderlayHeightKey] ?: TAB_UNDERLAY_DEFAULT }
-
     val fontScale: Flow<String> =
         appContext.settingsDataStore.data.map { it[fontScaleKey] ?: FONT_MEDIUM }
 
@@ -99,16 +86,10 @@ class SettingsStore(context: Context) {
     val closeOnBackLongPress: Flow<Boolean> =
         appContext.settingsDataStore.data.map { it[closeOnBackLongPressKey] ?: false }
 
-    val uiMode: Flow<String?> =
-        appContext.settingsDataStore.data.map { it[uiModeKey] }
-
-    /** Акцентный цвет приложения (null-значение ключа — динамический системный). */
-    val accentColor: Flow<String> =
-        appContext.settingsDataStore.data.map { it[accentColorKey] ?: ACCENT_DYNAMIC }
-
-    /** Свой цвет акцента в формате AARRGGBB (для [ACCENT_CUSTOM]). */
-    val customAccentColor: Flow<String?> =
-        appContext.settingsDataStore.data.map { it[customAccentColorKey] }
+    /** Режим управления всегда определяется типом устройства, без ручной настройки. */
+    val uiMode: Flow<String> = flowOf(
+        if (UiModeRouter.isTvDevice(appContext)) UI_MODE_TV else UI_MODE_TOUCH,
+    )
 
     /** Идентификаторы скрытых источников. */
     val hiddenSources: Flow<Set<String>> =
@@ -131,17 +112,6 @@ class SettingsStore(context: Context) {
                     }
                 }
             } ?: emptyList()
-        }
-
-    /** Выбранная иконка приложения ("default" или "alt1"…"alt5"). */
-    val appIcon: Flow<String> =
-        appContext.settingsDataStore.data.map { prefs ->
-            when (val value = prefs[appIconKey]) {
-                null -> APP_ICON_DEFAULT
-                // Совместимость со старым ключом первой альтернативной иконки.
-                "alt" -> APP_ICON_ALT
-                else -> value
-            }
         }
 
     /** Запомненная скорость воспроизведения (по умолчанию 1x). */
@@ -172,20 +142,6 @@ class SettingsStore(context: Context) {
     suspend fun setViewMode(mode: String) {
         appContext.settingsDataStore.edit { prefs ->
             prefs[viewModeKey] = mode
-        }
-        changeSignal.emit(Unit)
-    }
-
-    suspend fun setHideTabLabels(enabled: Boolean) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[hideTabLabelsKey] = enabled
-        }
-        changeSignal.emit(Unit)
-    }
-
-    suspend fun setTabUnderlayHeight(mode: String) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[tabUnderlayHeightKey] = mode
         }
         changeSignal.emit(Unit)
     }
@@ -221,6 +177,19 @@ class SettingsStore(context: Context) {
 
     suspend fun setSleepTimerFadeSeconds(seconds: Int) {
         appContext.settingsDataStore.edit { prefs -> prefs[sleepTimerFadeKey] = seconds }
+        changeSignal.emit(Unit)
+    }
+
+    /**
+     * Уровень фонового шума, предотвращающего обрезание слов на некоторых
+     * Bluetooth-устройствах. 0 — выключено; остальные значения 7/14/28/56
+     * задают громкость шума в процентах (как в Smart Audio Book Player).
+     */
+    val preventWordClipping: Flow<Int> =
+        appContext.settingsDataStore.data.map { it[preventWordClippingKey] ?: WORD_CLIPPING_OFF }
+
+    suspend fun setPreventWordClipping(level: Int) {
+        appContext.settingsDataStore.edit { prefs -> prefs[preventWordClippingKey] = level }
         changeSignal.emit(Unit)
     }
 
@@ -284,36 +253,6 @@ class SettingsStore(context: Context) {
         changeSignal.emit(Unit)
     }
 
-    suspend fun setUiMode(mode: String) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[uiModeKey] = mode
-        }
-        uiModeMirror.edit().putString("ui_mode", mode).apply()
-        changeSignal.emit(Unit)
-    }
-
-    suspend fun setAccentColor(accent: String) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[accentColorKey] = accent
-        }
-        changeSignal.emit(Unit)
-    }
-
-    suspend fun setCustomAccentColor(argb: Int) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[customAccentColorKey] = String.format("%08X", argb)
-        }
-        changeSignal.emit(Unit)
-    }
-
-    suspend fun currentUiMode(): String? {
-        val mode = appContext.settingsDataStore.data.first()[uiModeKey]
-        if (mode != null) {
-            uiModeMirror.edit().putString("ui_mode", mode).apply()
-        }
-        return mode
-    }
-
     suspend fun hiddenSourceIds(): Set<String> =
         appContext.settingsDataStore.data.first()[hiddenSourcesKey].orEmpty()
 
@@ -326,16 +265,6 @@ class SettingsStore(context: Context) {
         }
         changeSignal.emit(Unit)
     }
-
-    suspend fun setAppIcon(icon: String) {
-        appContext.settingsDataStore.edit { prefs ->
-            prefs[appIconKey] = icon
-        }
-        changeSignal.emit(Unit)
-    }
-
-    /** Синхронное чтение режима управления (без ожидания DataStore). */
-    fun cachedUiMode(): String? = uiModeMirror.getString("ui_mode", null)
 
     suspend fun currentSourceId(): String? =
         appContext.settingsDataStore.data.first()[sourceKey]
@@ -478,7 +407,6 @@ class SettingsStore(context: Context) {
     /** Настройки, которые являются локальными для устройства и НЕ должны синхронизироваться через облако. */
     private val localOnlyKeys = setOf(
         downloadFolderName,
-        uiModeKey.name,
         sourceKey.name,
         hiddenSourcesKey.name,
         homeGenresKey.name,
@@ -522,12 +450,12 @@ class SettingsStore(context: Context) {
                     return@forEach
                 }
                 when (name) {
-                    resumeOnLaunchKey.name, openPlayerOnLaunchKey.name, hideTabLabelsKey.name, hideFemaleAuthorsKey.name, closeOnBackLongPressKey.name,
+                    resumeOnLaunchKey.name, openPlayerOnLaunchKey.name, hideFemaleAuthorsKey.name, closeOnBackLongPressKey.name,
                     playerShowCoverKey.name, playerShowTrackTitleKey.name, playerShowRemainingKey.name ->
                         prefs[booleanPreferencesKey(name)] = value.toBooleanStrictOrNull() ?: false
                     // Иначе число ляжет в строковый ключ, и при чтении
                     // DataStore посчитает типы несовместимыми.
-                    sleepTimerFadeKey.name ->
+                    sleepTimerFadeKey.name, preventWordClippingKey.name ->
                         prefs[intPreferencesKey(name)] = value.toIntOrNull() ?: 0
                     else -> prefs[stringPreferencesKey(name)] = value
                 }
@@ -550,29 +478,23 @@ class SettingsStore(context: Context) {
         const val FONT_LARGE = "large"
         const val FONT_VERY_LARGE = "very_large"
 
-        const val TAB_UNDERLAY_LOW = "low"
-        const val TAB_UNDERLAY_DEFAULT = "default"
-        const val TAB_UNDERLAY_HIGH = "high"
-
         const val UI_MODE_AUTO = "auto"
         const val UI_MODE_TOUCH = "touch"
         const val UI_MODE_TV = "tv"
 
-        const val ACCENT_DYNAMIC = "dynamic"
-        const val ACCENT_CUSTOM = "custom"
-        const val ACCENT_PURPLE = "purple"
-        const val ACCENT_BLUE = "blue"
-        const val ACCENT_GREEN = "green"
-        const val ACCENT_ORANGE = "orange"
-        const val ACCENT_RED = "red"
-        const val ACCENT_TEAL = "teal"
-        const val ACCENT_PINK = "pink"
-        const val ACCENT_INDIGO = "indigo"
-        const val ACCENT_CYAN = "cyan"
-        const val ACCENT_BROWN = "brown"
-
-        const val APP_ICON_DEFAULT = "default"
-        const val APP_ICON_ALT = "alt1"
+        /** Уровни предотвращения обрезания слов (соответствуют Smart Audio Book Player). */
+        const val WORD_CLIPPING_OFF = 0
+        const val WORD_CLIPPING_QUIET = 7
+        const val WORD_CLIPPING_MEDIUM = 14
+        const val WORD_CLIPPING_LOUD = 28
+        const val WORD_CLIPPING_VERY_LOUD = 56
+        val WORD_CLIPPING_LEVELS = listOf(
+            WORD_CLIPPING_OFF,
+            WORD_CLIPPING_QUIET,
+            WORD_CLIPPING_MEDIUM,
+            WORD_CLIPPING_LOUD,
+            WORD_CLIPPING_VERY_LOUD,
+        )
 
         const val DENSITY_COMPACT = "density_compact"
         const val DENSITY_NORMAL = "density_normal"

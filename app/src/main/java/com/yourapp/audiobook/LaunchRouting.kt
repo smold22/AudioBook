@@ -15,7 +15,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,18 +83,15 @@ fun AppRoot(uiMode: String, onExitApp: () -> Unit) {
         SettingsStore.FONT_VERY_LARGE -> 1.5f
         else -> 1f
     }
-    val accentColor by settings.accentColor.collectAsStateWithLifecycle(initialValue = SettingsStore.ACCENT_DYNAMIC)
-    val customAccentHex by settings.customAccentColor.collectAsStateWithLifecycle(initialValue = null)
     // Кастомизация интерфейса (форма обложек, плотность, разделы, элементы плеера)
     // приходит одним объектом из UiConfigViewModel и раздаётся через LocalUiConfig.
     val uiConfigViewModel: UiConfigViewModel = viewModel()
     val uiConfig by uiConfigViewModel.config.collectAsStateWithLifecycle(initialValue = UiConfig.Default)
     val uiConfigLoaded by uiConfigViewModel.loaded.collectAsStateWithLifecycle()
-    // В горизонтальной ориентации используем ТВ-интерфейс (боковая навигация,
-    // обводка фокуса), как на Android TV. В портретной — смартфон-интерфейс.
-    val isTv = uiMode == SettingsStore.UI_MODE_TV ||
-        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val effectiveUiMode = if (isTv) SettingsStore.UI_MODE_TV else uiMode
+    // Режим определяется типом устройства: Android TV получает ТВ-интерфейс,
+    // смартфоны и планшеты — сенсорный. Поворот экрана режим не меняет.
+    val isTv = uiMode == SettingsStore.UI_MODE_TV
+    val effectiveUiMode = uiMode
     CompositionLocalProvider(
         LocalUiMode provides effectiveUiMode,
         LocalIndication provides if (isTv) FocusBorderIndication() else LocalIndication.current,
@@ -104,8 +100,6 @@ fun AppRoot(uiMode: String, onExitApp: () -> Unit) {
     ) {
         AudioBookTheme(
             darkTheme = darkTheme,
-            accentColor = accentColor,
-            customAccentHex = customAccentHex,
             fontScale = fontScale,
         ) {
             val app = context.applicationContext as AudioBookApplication

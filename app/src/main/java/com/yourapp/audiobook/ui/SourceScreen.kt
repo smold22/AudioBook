@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,7 +59,7 @@ fun SourceScreen(navController: NavHostController) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(screenHaze())) {
+        Column(Modifier.fillMaxSize()) {
             Text(
                 "Каталог, поиск и жанры используют выбранный источник.",
                 style = MaterialTheme.typography.bodySmall,

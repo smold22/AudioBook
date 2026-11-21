@@ -20,7 +20,16 @@ class TvActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+                android.graphics.Color.argb(0xE6, 0xFF, 0xFB, 0xFE),
+                android.graphics.Color.argb(0xE6, 0x1C, 0x1B, 0x1F),
+            ),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = true
+        }
         lifecycleScope.launch {
             (application as AudioBookApplication).settingsStore.closeOnBackLongPress
                 .collect { closeOnBackLongPress = it }

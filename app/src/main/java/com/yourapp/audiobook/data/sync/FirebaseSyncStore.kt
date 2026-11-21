@@ -7,6 +7,9 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.yourapp.audiobook.data.Bookmark
 import com.yourapp.audiobook.data.HistoryEntry
+import com.yourapp.audiobook.data.LibraryEntry
+import com.yourapp.audiobook.data.LibraryUpdatesState
+import com.yourapp.audiobook.data.UserLibraryCollection
 import com.yourapp.audiobook.source.api.Book
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -46,7 +49,7 @@ class FirebaseSyncStore(private val gson: Gson) {
         val doc = firestore.collection(COLLECTION_USERS).document(uid).get().awaitTask()
         if (!doc.exists()) return null
         return SyncData(
-            version = 3,
+            version = 5,
             updatedAtMs = doc.getLong(FIELD_UPDATED_AT) ?: 0L,
             favorites = decodeList<Book>(doc.getString(FIELD_FAVORITES)),
             watchlist = decodeList<Book>(doc.getString(FIELD_WATCHLIST)),
@@ -54,6 +57,9 @@ class FirebaseSyncStore(private val gson: Gson) {
             progress = decodeMap(doc.get(FIELD_PROGRESS)),
             bookmarks = decodeBookmarks(doc.getString(FIELD_BOOKMARKS)),
             settings = decodeMap(doc.get(FIELD_SETTINGS)),
+            library = decodeList<LibraryEntry>(doc.getString(FIELD_LIBRARY)),
+            libraryUpdates = decodeUpdates(doc.getString(FIELD_LIBRARY_UPDATES)),
+            libraryCollections = decodeList<UserLibraryCollection>(doc.getString(FIELD_LIBRARY_COLLECTIONS)),
         )
     }
 
@@ -76,7 +82,7 @@ class FirebaseSyncStore(private val gson: Gson) {
         val doc = backupsRef(uid).document(backupId).get().awaitTask()
         if (!doc.exists()) return null
         return SyncData(
-            version = 3,
+            version = 5,
             updatedAtMs = doc.getLong(FIELD_UPDATED_AT) ?: 0L,
             favorites = decodeList<Book>(doc.getString(FIELD_FAVORITES)),
             watchlist = decodeList<Book>(doc.getString(FIELD_WATCHLIST)),
@@ -84,6 +90,9 @@ class FirebaseSyncStore(private val gson: Gson) {
             progress = decodeMap(doc.get(FIELD_PROGRESS)),
             bookmarks = decodeBookmarks(doc.getString(FIELD_BOOKMARKS)),
             settings = decodeMap(doc.get(FIELD_SETTINGS)),
+            library = decodeList<LibraryEntry>(doc.getString(FIELD_LIBRARY)),
+            libraryUpdates = decodeUpdates(doc.getString(FIELD_LIBRARY_UPDATES)),
+            libraryCollections = decodeList<UserLibraryCollection>(doc.getString(FIELD_LIBRARY_COLLECTIONS)),
         )
     }
 
@@ -97,6 +106,9 @@ class FirebaseSyncStore(private val gson: Gson) {
             FIELD_PROGRESS to data.progress,
             FIELD_BOOKMARKS to gson.toJson(data.bookmarks),
             FIELD_SETTINGS to data.settings,
+            FIELD_LIBRARY to gson.toJson(data.library),
+            FIELD_LIBRARY_UPDATES to gson.toJson(data.libraryUpdates),
+            FIELD_LIBRARY_COLLECTIONS to gson.toJson(data.libraryCollections),
             FIELD_UPDATED_AT to data.updatedAtMs,
             FIELD_CREATED_AT to now,
         )
@@ -155,6 +167,13 @@ class FirebaseSyncStore(private val gson: Gson) {
         }.getOrDefault(emptyMap())
     }
 
+    private fun decodeUpdates(raw: String?): LibraryUpdatesState {
+        if (raw.isNullOrEmpty()) return LibraryUpdatesState()
+        return runCatching {
+            gson.fromJson(raw, LibraryUpdatesState::class.java)
+        }.getOrDefault(LibraryUpdatesState())
+    }
+
     private fun decodeMap(value: Any?): Map<String, String> {
         if (value !is Map<*, *>) return emptyMap()
         val result = mutableMapOf<String, String>()
@@ -175,6 +194,9 @@ class FirebaseSyncStore(private val gson: Gson) {
         private const val FIELD_PROGRESS = "progress"
         private const val FIELD_BOOKMARKS = "bookmarks"
         private const val FIELD_SETTINGS = "settings"
+        private const val FIELD_LIBRARY = "library"
+        private const val FIELD_LIBRARY_UPDATES = "libraryUpdates"
+        private const val FIELD_LIBRARY_COLLECTIONS = "libraryCollections"
         private const val FIELD_UPDATED_AT = "updatedAtMs"
         private const val FIELD_CREATED_AT = "createdAtMs"
 

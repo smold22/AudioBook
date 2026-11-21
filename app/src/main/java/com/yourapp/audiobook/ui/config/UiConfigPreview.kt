@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yourapp.audiobook.ui.AnixartSettingsColors
 
 /**
  * Живой предпросмотр настроек внешнего вида.
@@ -30,25 +31,28 @@ import androidx.compose.ui.unit.dp
  * нижней навигации в текущем порядке.
  */
 @Composable
-fun UiConfigPreview(modifier: Modifier = Modifier) {
+fun UiConfigPreview(
+    modifier: Modifier = Modifier,
+    colors: AnixartSettingsColors,
+) {
     val config = LocalUiConfig.current
     val metrics = uiMetrics()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.screen)
             .padding(12.dp),
     ) {
-        MiniBookList(metrics = metrics)
+        MiniBookList(metrics = metrics, colors = colors)
         Spacer(Modifier.height(12.dp))
-        MiniNavBar(config)
+        MiniNavBar(config, colors)
     }
 }
 
 /** Три строки списка книг текущей плотности. */
 @Composable
-private fun MiniBookList(metrics: UiMetrics) {
+private fun MiniBookList(metrics: UiMetrics, colors: AnixartSettingsColors) {
     val shape = RoundedCornerShape(8.dp)
     Column(verticalArrangement = Arrangement.spacedBy(metrics.gridItemBottomPadding)) {
         repeat(3) { index ->
@@ -57,7 +61,7 @@ private fun MiniBookList(metrics: UiMetrics) {
                     modifier = Modifier
                         .size(width = metrics.listCoverWidth * 0.62f, height = metrics.listCoverHeight * 0.62f)
                         .clip(shape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .background(colors.card),
                 )
                 Spacer(Modifier.width(metrics.listTextGap))
                 Column(Modifier.weight(1f)) {
@@ -66,7 +70,7 @@ private fun MiniBookList(metrics: UiMetrics) {
                             .fillMaxWidth(if (index == 2) 0.55f else 0.9f)
                             .height(metrics.listCoverHeight * 0.13f)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
+                            .background(colors.summary.copy(alpha = 0.35f)),
                     )
                     Spacer(Modifier.height(4.dp))
                     Box(
@@ -74,7 +78,7 @@ private fun MiniBookList(metrics: UiMetrics) {
                             .fillMaxWidth(0.6f)
                             .height(metrics.listCoverHeight * 0.1f)
                             .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)),
+                            .background(colors.summary.copy(alpha = 0.2f)),
                     )
                 }
             }
@@ -84,13 +88,13 @@ private fun MiniBookList(metrics: UiMetrics) {
 
 /** Нижняя панель: видны только текущие видимые разделы и в текущем порядке. */
 @Composable
-private fun MiniNavBar(config: UiConfig) {
+private fun MiniNavBar(config: UiConfig, colors: AnixartSettingsColors) {
     val visible = config.visibleSections
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f))
+            .background(colors.card)
             .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -102,13 +106,13 @@ private fun MiniNavBar(config: UiConfig) {
                     imageVector = navSectionIcon(section),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = colors.summary,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = navSectionLabel(section),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.summary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

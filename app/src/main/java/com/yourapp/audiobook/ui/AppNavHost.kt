@@ -1,25 +1,34 @@
 package com.yourapp.audiobook.ui
+import android.app.Activity
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Download
@@ -29,14 +38,12 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -60,14 +68,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.yourapp.audiobook.AudioBookApplication
+
 import com.yourapp.audiobook.data.SettingsStore
+import com.yourapp.audiobook.ui.components.AnixartBottomTabBar
+import com.yourapp.audiobook.ui.components.AnixartMotion
+import com.yourapp.audiobook.ui.components.AnixartTabColors
+import com.yourapp.audiobook.ui.components.AnixartTab
 import com.yourapp.audiobook.ui.components.LocalNavController
 import com.yourapp.audiobook.ui.components.MiniPlayer
 import com.yourapp.audiobook.ui.config.LocalUiConfig
 import com.yourapp.audiobook.ui.config.NavSection
 import com.yourapp.audiobook.ui.config.navSectionIcon
 import com.yourapp.audiobook.ui.config.navSectionLabel
-import dev.chrisbanes.haze.rememberHazeState
 
 private data class TabItem(
     val section: NavSection,
@@ -85,6 +97,86 @@ private fun List<TabItem>.forSections(sections: List<NavSection>): List<TabItem>
     return sections.mapNotNull { bySection[it] }
 }
 
+/** Переход между вкладками: 650 мс, сдвиг на всю ширину, линейная кривая. */
+private fun AnimatedContentTransitionScope<*>.anixartTabEnter(direction: Int): EnterTransition {
+    val slideSpec = tween<IntOffset>(
+        durationMillis = AnixartMotion.SCREEN_DURATION_MS,
+        easing = AnixartMotion.ScreenEasing,
+    )
+    return when {
+        direction > 0 -> slideInHorizontally(animationSpec = slideSpec, initialOffsetX = { it })
+        direction < 0 -> slideInHorizontally(animationSpec = slideSpec, initialOffsetX = { -it })
+        else -> EnterTransition.None
+    }
+}
+
+private fun AnimatedContentTransitionScope<*>.anixartTabExit(direction: Int): ExitTransition {
+    val slideSpec = tween<IntOffset>(
+        durationMillis = AnixartMotion.SCREEN_DURATION_MS,
+        easing = AnixartMotion.ScreenEasing,
+    )
+    return when {
+        direction > 0 -> slideOutHorizontally(animationSpec = slideSpec, targetOffsetX = { -it })
+        direction < 0 -> slideOutHorizontally(animationSpec = slideSpec, targetOffsetX = { it })
+        else -> ExitTransition.None
+    }
+}
+
+/**
+ * Открытие/закрытие обычного экрана по образцу screen_open_enter/exit из Anixart:
+ * 120 мс сдвиг на 7% ширины (fast_out_slow_in) + короткий fade.
+ */
+private fun AnimatedContentTransitionScope<*>.anixartOpenEnter(forward: Boolean): EnterTransition {
+    val slideSpec = tween<IntOffset>(
+        durationMillis = AnixartMotion.SCREEN_OPEN_DURATION_MS,
+        easing = AnixartMotion.FastOutSlowIn,
+    )
+    val fadeSpec = tween<Float>(
+        durationMillis = AnixartMotion.SCREEN_OPEN_FADE_IN_MS,
+        delayMillis = AnixartMotion.SCREEN_OPEN_FADE_DELAY_MS,
+        easing = LinearEasing,
+    )
+    return if (forward) {
+        slideInHorizontally(animationSpec = slideSpec, initialOffsetX = { (it * 0.07f).toInt() }) +
+            fadeIn(fadeSpec)
+    } else {
+        slideInHorizontally(animationSpec = slideSpec, initialOffsetX = { -(it * 0.07f).toInt() }) +
+            fadeIn(fadeSpec)
+    }
+}
+
+private fun AnimatedContentTransitionScope<*>.anixartOpenExit(forward: Boolean): ExitTransition {
+    val slideSpec = tween<IntOffset>(
+        durationMillis = AnixartMotion.SCREEN_OPEN_DURATION_MS,
+        easing = AnixartMotion.FastOutSlowIn,
+    )
+    val fadeSpec = tween<Float>(
+        durationMillis = AnixartMotion.SCREEN_OPEN_FADE_OUT_MS,
+        easing = LinearEasing,
+    )
+    return if (forward) {
+        slideOutHorizontally(animationSpec = slideSpec, targetOffsetX = { -(it * 0.07f).toInt() }) +
+            fadeOut(fadeSpec)
+    } else {
+        slideOutHorizontally(animationSpec = slideSpec, targetOffsetX = { (it * 0.07f).toInt() }) +
+            fadeOut(fadeSpec)
+    }
+}
+
+/**
+ * Направление перехода по порядку вкладок: 1 — вправо, -1 — влево.
+ * Экраны вне нижней панели (книга, плеер, настройки) считаются «вперёд».
+ */
+private fun navTransitionDirection(
+    fromRoute: String?,
+    toRoute: String?,
+    tabOrder: List<String>,
+): Int {
+    val from = fromRoute?.let(tabOrder::indexOf) ?: -1
+    val to = toRoute?.let(tabOrder::indexOf) ?: -1
+    return if (from >= 0 && to >= 0) (to - from).coerceIn(-1, 1) else 1
+}
+
 @Composable
 fun AppNavHost(onExitApp: () -> Unit) {
     val app = LocalContext.current.applicationContext as AudioBookApplication
@@ -93,21 +185,16 @@ fun AppNavHost(onExitApp: () -> Unit) {
     val currentRoute = backStackEntry?.destination?.route
     val nowPlaying by app.playerController.nowPlaying.collectAsStateWithLifecycle()
     val nextBookSuggestion by app.playerController.nextBookSuggestion.collectAsStateWithLifecycle()
-    val hideTabLabels by app.settingsStore.hideTabLabels.collectAsStateWithLifecycle(initialValue = false)
-    val tabUnderlayHeight by app.settingsStore.tabUnderlayHeight.collectAsStateWithLifecycle(initialValue = SettingsStore.TAB_UNDERLAY_DEFAULT)
     val closeOnBackLongPress by app.settingsStore.closeOnBackLongPress.collectAsStateWithLifecycle(initialValue = false)
     val openPlayerOnLaunch by app.settingsStore.openPlayerOnLaunch.collectAsStateWithLifecycle(initialValue = false)
     val themeMode by app.settingsStore.themeMode.collectAsStateWithLifecycle(initialValue = SettingsStore.THEME_SYSTEM)
+    val canDownload = downloadsAvailable
     // Тёмная тема: текст навигации белый; светлая — чёрный (onSurface).
     val darkTheme = when (themeMode) {
         SettingsStore.THEME_DARK -> true
         SettingsStore.THEME_LIGHT -> false
         else -> isSystemInDarkTheme()
     }
-    // Иконка выбранной вкладки контрастна подложке-индикатору (акцентному цвету):
-    // светлый/белый акцент — чёрная иконка, тёмный/чёрный акцент — белая.
-    val navIconColor =
-        if (MaterialTheme.colorScheme.primary.luminance() > 0.5f) Color.Black else Color.White
     val navTextColor = if (darkTheme) Color.White else MaterialTheme.colorScheme.onSurface
     val navUnselectedColor =
         if (darkTheme) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
@@ -132,16 +219,33 @@ fun AppNavHost(onExitApp: () -> Unit) {
     // время работы приложения нельзя, поэтому смена раздела применяется при
     // следующем запуске. AppRoot дожидается первого значения из DataStore,
     // так что здесь уже не значение по умолчанию, а сохранённое.
-    val startRoute = remember { uiConfig.effectiveStartSection.route }
-    // Нижний системный отступ (жестовая зона/системная панель): добавляется к высоте подложки.
-    val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val underlayHeight = remember(tabUnderlayHeight) {
-        when (tabUnderlayHeight) {
-            SettingsStore.TAB_UNDERLAY_LOW -> 64.dp
-            SettingsStore.TAB_UNDERLAY_HIGH -> 96.dp
-            else -> 80.dp
+    val startRoute = remember(canDownload) {
+        val section = uiConfig.effectiveStartSection
+        // На ТВ раздела «Загрузки» нет, поэтому сохранённый стартовый выбор
+        // с телефона не должен открывать недоступный экран.
+        if (!canDownload && section == NavSection.DOWNLOADS) {
+            NavSection.HOME.route
+        } else {
+            section.route
         }
     }
+    // Нижний системный отступ (жестовая зона/системная панель): как в Anixart,
+    // он добавляется к внешнему отступу пилюли (16.dp), а не к её высоте.
+    val navBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val anixartTabs = visibleTabs.map {
+        AnixartTab(it.section.route, it.icon, navSectionLabel(it.section))
+    }
+    // Цвета вкладок. Подложка, обводка индикатора и тень — значения Anixart
+    // (bottom_nav_background / bottom_nav_indicator_active / shadow_*),
+    // цвета иконок и текста остаются из темы приложения.
+    val tabColors = AnixartTabColors(
+        surface = if (darkTheme) Color(0xFF252525) else Color(0xFFFFFFFF),
+        indicator = if (darkTheme) Color(0xFF494458) else Color(0xFFD2D8E8),
+        activeText = navTextColor,
+        inactiveText = navUnselectedColor,
+        ambientShadow = if (darkTheme) Color(0x13000000) else Color(0x0D000000),
+        keyShadow = if (darkTheme) Color(0x54000000) else Color(0x38000000),
+    )
 
     // Плеер открываем независимо от того, успела ли загрузиться последняя
     // книга: иначе на чистой установке без истории настройка не срабатывала бы.
@@ -179,10 +283,14 @@ fun AppNavHost(onExitApp: () -> Unit) {
 
     val showMini = nowPlaying != null && currentRoute != "player"
     val showNav = !tvMode && currentRoute in tabRoutes
-    val hazeState = rememberHazeState()
-    val glassShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val isLibrary = currentRoute == "library"
 
-    CompositionLocalProvider(LocalHazeState provides hazeState, LocalNavController provides navController) {
+
+
+    CompositionLocalProvider(
+        LocalNavController provides navController,
+        LocalMiniPlayerVisible provides showMini,
+    ) {
     if (tvMode) {
         Column(
             Modifier
@@ -195,8 +303,7 @@ fun AppNavHost(onExitApp: () -> Unit) {
                     TvSideNav(
                         tabs = tvTabs,
                         currentRoute = currentRoute,
-                        hideLabels = hideTabLabels,
-                        iconColor = navIconColor,
+                        hideLabels = false,
                         textColor = navTextColor,
                         unselectedColor = navUnselectedColor,
                         onTabSelected = { route ->
@@ -213,7 +320,7 @@ fun AppNavHost(onExitApp: () -> Unit) {
                     startDestination = startRoute,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 ) {
-                    appRoutes(navController)
+                    appRoutes(navController, canDownload)
                 }
             }
             if (showMini) {
@@ -239,68 +346,100 @@ fun AppNavHost(onExitApp: () -> Unit) {
             NavHost(
                 navController = navController,
                 startDestination = startRoute,
-                modifier = Modifier.fillMaxSize().statusBarsPadding(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (isLibrary) Modifier else Modifier.statusBarsPadding()),
+                enterTransition = {
+                    val from = initialState.destination.route
+                    val to = targetState.destination.route
+                    if (from in tabRoutes && to in tabRoutes) {
+                        anixartTabEnter(navTransitionDirection(from, to, tabRoutes))
+                    } else {
+                        anixartOpenEnter(forward = true)
+                    }
+                },
+                exitTransition = {
+                    val from = initialState.destination.route
+                    val to = targetState.destination.route
+                    if (from in tabRoutes && to in tabRoutes) {
+                        anixartTabExit(navTransitionDirection(from, to, tabRoutes))
+                    } else {
+                        anixartOpenExit(forward = true)
+                    }
+                },
+                popEnterTransition = {
+                    val from = initialState.destination.route
+                    val to = targetState.destination.route
+                    if (from in tabRoutes && to in tabRoutes) {
+                        anixartTabEnter(navTransitionDirection(from, to, tabRoutes))
+                    } else {
+                        anixartOpenEnter(forward = false)
+                    }
+                },
+                popExitTransition = {
+                    val from = initialState.destination.route
+                    val to = targetState.destination.route
+                    if (from in tabRoutes && to in tabRoutes) {
+                        anixartTabExit(navTransitionDirection(from, to, tabRoutes))
+                    } else {
+                        anixartOpenExit(forward = false)
+                    }
+                },
             ) {
-                appRoutes(navController)
+                appRoutes(navController, canDownload)
             }
             if (showMini || showNav) {
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .glass(hazeState, shape = glassShape),
+                        .fillMaxWidth(),
                 ) {
+                    if (showNav) {
+                        // Панель вкладок в стиле Anixart: пилюля 56.dp по центру
+                        // с 8.dp вертикальных отступов (без лишнего зазора снизу).
+                        // Когда мини-плеер показан, системный inset добавляется
+                        // к нему, а не к панели вкладок.
+                        AnixartBottomTabBar(
+                            tabs = anixartTabs,
+                            selectedRoute = currentRoute,
+                            hideLabels = false,
+                            colors = tabColors,
+                            bottomInset = if (showMini) 0.dp else navBarInset,
+                            onTabSelected = { route ->
+                                if (route == currentRoute) return@AnixartBottomTabBar
+                                if (route == startRoute) {
+                                    // Стартовый маршрут уже лежит внизу стека. Обычный
+                                    // navigate() с launchSingleTop не создаёт новый entry,
+                                    // поэтому AnimatedContent не видит смены экрана.
+                                    // popBackStack даёт настоящий pop-переход со сдвигом.
+                                    navController.popBackStack(startRoute, inclusive = false)
+                                } else {
+                                    navController.navigate(route) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    // Мини-плеер внизу, под вкладками навигации: белая подложка
+                    // без скругления углов.
                     if (showMini) {
                         val mini = nowPlaying
                         if (mini != null) {
-                            if (showNav) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding(),
+                            ) {
                                 MiniPlayer(
                                     nowPlaying = mini,
                                     player = app.playerController.player,
                                     onClick = { navController.navigate("player") },
                                     onToggle = { app.playerController.togglePlayPause() },
-                                )
-                            } else {
-                                Box(Modifier.navigationBarsPadding()) {
-                                    MiniPlayer(
-                                        nowPlaying = mini,
-                                        player = app.playerController.player,
-                                        onClick = { navController.navigate("player") },
-                                        onToggle = { app.playerController.togglePlayPause() },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    if (showNav) {
-                        NavigationBar(
-                            modifier = Modifier.height(underlayHeight + navBarInset),
-                            containerColor = Color.Transparent,
-                        ) {
-                            visibleTabs.forEach { tab ->
-                                val selected = currentRoute == tab.section.route
-                                val label = navSectionLabel(tab.section)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = {
-                                        navController.navigate(tab.section.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = { Icon(tab.icon, contentDescription = null) },
-                                    label = if (hideTabLabels) null else { { Text(label) } },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = navIconColor,
-                                        selectedTextColor = navTextColor,
-                                        indicatorColor = MaterialTheme.colorScheme.primary,
-                                        unselectedIconColor = navUnselectedColor,
-                                        unselectedTextColor = navUnselectedColor,
-                                    ),
-                                    modifier = Modifier.height(underlayHeight).tvFocus(),
                                 )
                             }
                         }
@@ -320,7 +459,6 @@ private fun TvSideNav(
     tabs: List<TabItem>,
     currentRoute: String?,
     hideLabels: Boolean,
-    iconColor: Color,
     textColor: Color,
     unselectedColor: Color,
     onTabSelected: (String) -> Unit,
@@ -347,7 +485,7 @@ private fun TvSideNav(
                     { Text(label, style = MaterialTheme.typography.labelSmall) }
                 },
                 colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = iconColor,
+                    selectedIconColor = textColor,
                     selectedTextColor = textColor,
                     indicatorColor = MaterialTheme.colorScheme.primary,
                     unselectedIconColor = unselectedColor,
@@ -360,7 +498,7 @@ private fun TvSideNav(
     }
 }
 
-private fun NavGraphBuilder.appRoutes(navController: NavHostController) {
+private fun NavGraphBuilder.appRoutes(navController: NavHostController, canDownload: Boolean) {
     composable("home") {
         HomeScreen(navController)
     }
@@ -387,6 +525,9 @@ private fun NavGraphBuilder.appRoutes(navController: NavHostController) {
     }
     composable("watchlist") {
         WatchlistScreen(navController)
+    }
+    composable("library") {
+        LibraryScreen(navController)
     }
     composable(
         route = "genre/{url}?name={name}",
@@ -448,7 +589,16 @@ private fun NavGraphBuilder.appRoutes(navController: NavHostController) {
         SettingsScreen(navController)
     }
     composable("downloads") {
-        DownloadsScreen(navController)
+        if (canDownload) {
+            DownloadsScreen(navController)
+        } else {
+            // Экран может остаться в back stack после переключения в ТВ-режим.
+            LaunchedEffect(Unit) {
+                navController.navigate(NavSection.HOME.route) {
+                    popUpTo("downloads") { inclusive = true }
+                }
+            }
+        }
     }
     composable(
         route = "book/{key}",

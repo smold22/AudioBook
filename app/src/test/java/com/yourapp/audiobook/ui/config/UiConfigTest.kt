@@ -32,11 +32,12 @@ class UiConfigTest {
                 NavSection.WATCHLIST,
                 NavSection.GENRES,
                 NavSection.HISTORY,
-                NavSection.DOWNLOADS,
                 NavSection.ME,
             ),
             NavSection.TV,
         )
+        // Скачивание книг недоступно в ТВ-интерфейсе.
+        assertFalse(NavSection.DOWNLOADS in NavSection.TV)
     }
 
     @Test
@@ -70,7 +71,6 @@ class UiConfigTest {
                 NavSection.WATCHLIST,
                 NavSection.GENRES,
                 NavSection.HISTORY,
-                NavSection.DOWNLOADS,
                 NavSection.ME,
             ),
             NavSection.TV,

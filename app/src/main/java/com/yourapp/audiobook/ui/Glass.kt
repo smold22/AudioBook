@@ -12,74 +12,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.yourapp.audiobook.data.SettingsStore
-import dev.chrisbanes.haze.HazeDefaults
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.rememberHazeState
+
+/**
+ * Мини-плеер показан поверх контента: в этом случае нижняя панель состоит
+ * из вкладок (72.dp) и самого плеера (64.dp + системный inset), поэтому
+ * отступ контента должен быть больше обычного.
+ */
+val LocalMiniPlayerVisible = compositionLocalOf { false }
 
 /**
  * Нижний отступ скроллируемого контента, чтобы он не прятался
- * под стеклянной нижней панелью (мини-плеер + вкладки).
+ * под нижней панелью (мини-плеер + вкладки).
  */
-val GlassBottomClearance: Dp = 184.dp
+val GlassBottomClearance: Dp
+    @Composable get() = if (LocalMiniPlayerVisible.current) 192.dp else 128.dp
 
-/** Высота верхней стеклянной шапки экранов. */
+/** Высота верхней шапки экранов. */
 val GlassHeaderHeight: Dp = 60.dp
 
 /**
- * Текущее состояние Haze для экранов внутри [AppNavHost].
- * Позволяет стеклянным элементам (шапки, панели, диалоги) искать источник размытия
- * без явной передачи через параметры.
- */
-val LocalHazeState = compositionLocalOf<HazeState?> { null }
-
-/**
- * Возвращает HazeState из [LocalHazeState], а если его нет — создаёт изолированное.
- * Внутри приложения всегда берётся общий стейт из AppNavHost.
- */
-@Composable
-fun screenHaze(): HazeState = LocalHazeState.current ?: rememberHazeState()
-
-/**
- * Эффект «матового стекла»: размытие фона позади элемента + тонировка цветом surface.
- * На устройствах без поддержки размытия используется полупрозрачная подложка (fallbackTint).
- * Если нет активного состояния размытия (вне AppNavHost), эффект игнорируется.
- */
-@Composable
-fun Modifier.glass(
-    hazeState: HazeState? = LocalHazeState.current,
-    shape: Shape = RoundedCornerShape(24.dp),
-    blurRadius: Dp = 22.dp,
-): Modifier {
-    // В режиме Android TV стекло и размытие не используются — плоская подложка.
-    if (LocalUiMode.current == SettingsStore.UI_MODE_TV) {
-        return this.clip(shape).background(MaterialTheme.colorScheme.surface)
-    }
-    val state = hazeState ?: return this
-    val surface = MaterialTheme.colorScheme.surface
-    return this
-        .clip(shape)
-        .hazeEffect(
-            state = state,
-            style = HazeStyle(
-                backgroundColor = surface.copy(alpha = 0.92f),
-                tint = HazeDefaults.tint(surface.copy(alpha = 0.5f)),
-                blurRadius = blurRadius,
-                noiseFactor = 0.05f,
-                fallbackTint = HazeDefaults.tint(surface.copy(alpha = 0.95f)),
-            ),
-        )
-}
-
-/**
- * Верхняя стеклянная «шапка» экрана. Оверлей: контент прокручивается под ней
- * и размывается через [glass].
+ * Верхняя шапка экрана: плоская непрозрачная подложка цвета surface,
+ * без размытия и полупрозрачности. Контент прокручивается под ней.
  */
 @Composable
 fun GlassHeader(
@@ -91,7 +47,7 @@ fun GlassHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(GlassHeaderHeight)
-            .glass(shape = shape, blurRadius = 20.dp)
+            .background(MaterialTheme.colorScheme.surface, shape)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,

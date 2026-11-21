@@ -92,7 +92,8 @@ object AuthorGender {
 
     fun filterFemale(books: List<Book>, enabled: Boolean): List<Book> =
         if (enabled) books.filterNot { book ->
-            book.author != null && isFemaleAuthor(book.author!!)
+            val author = book.author
+            author != null && isFemaleAuthor(author)
         } else {
             books
         }

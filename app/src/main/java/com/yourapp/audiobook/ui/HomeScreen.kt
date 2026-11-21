@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -46,12 +47,10 @@ import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.components.BookSectionRow
 import com.yourapp.audiobook.ui.components.bookItems
-import dev.chrisbanes.haze.hazeSource
 
 @Composable
 fun HomeScreen(navController: NavHostController) {
     val app = LocalContext.current.applicationContext as AudioBookApplication
-    val haze = screenHaze()
     val viewModel: HomeViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedSourceId by app.settingsStore.selectedSourceId.collectAsStateWithLifecycle(initialValue = null)
@@ -120,7 +119,7 @@ fun HomeScreen(navController: NavHostController) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(haze)) {
+        Column(Modifier.fillMaxSize()) {
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(
@@ -178,6 +177,7 @@ fun HomeScreen(navController: NavHostController) {
         }
         GlassHeader(
             modifier = Modifier.align(Alignment.TopCenter),
+            shape = RectangleShape,
         ) {
             Text(
                 "Главная",

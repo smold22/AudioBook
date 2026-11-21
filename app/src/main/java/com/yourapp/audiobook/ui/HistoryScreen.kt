@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -36,7 +37,6 @@ import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.ui.components.bookItems
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -68,10 +68,9 @@ fun HistoryScreen(navController: NavHostController) {
             hideFemaleAuthors,
         )
     }
-    val haze = screenHaze()
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(haze)) {
+        Column(Modifier.fillMaxSize()) {
             if (visibleHistory.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -133,6 +132,7 @@ fun HistoryScreen(navController: NavHostController) {
         }
         GlassHeader(
             modifier = Modifier.align(Alignment.TopCenter),
+            shape = RectangleShape,
         ) {
             Text(
                 "История",

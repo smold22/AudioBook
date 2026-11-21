@@ -23,8 +23,8 @@ android {
         applicationId = "com.yourapp.audiobook"
         minSdk = 24
         targetSdk = 37
-        versionCode = 6
-        versionName = "1.5.9"
+        versionCode = 7
+        versionName = "1.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -93,7 +93,6 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.haze)
     implementation(libs.lottie.compose)
 
     implementation(libs.media3.exoplayer)

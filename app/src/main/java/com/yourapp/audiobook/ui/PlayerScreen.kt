@@ -260,7 +260,9 @@ fun PlayerScreen(navController: NavHostController) {
                             tint = if (isInWatchlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    DownloadButton(app, app.bookCache.keyOf(playing.book))
+                    if (downloadsAvailable) {
+                        DownloadButton(app, app.bookCache.keyOf(playing.book))
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 PlayerSlider(

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,15 +17,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,15 +46,25 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.yourapp.audiobook.R
+import com.yourapp.audiobook.ui.AnixartPreferenceGroup
+import com.yourapp.audiobook.ui.AnixartCategoryLabel
+import com.yourapp.audiobook.ui.AnixartCheckbox
+import com.yourapp.audiobook.ui.AnixartPreferenceIcon
+import com.yourapp.audiobook.ui.AnixartPreferenceRow
+import com.yourapp.audiobook.ui.AnixartSettingsColors
+import com.yourapp.audiobook.ui.AnixartSwitch
+import com.yourapp.audiobook.ui.anixartPreferenceSegmentShape
 import com.yourapp.audiobook.ui.isTvMode
 import com.yourapp.audiobook.ui.tvFocus
 import kotlin.math.roundToInt
 
 /** Высота строки раздела в списке настроек. */
-private val NavRowHeight = 60.dp
+private val NavRowHeight = 72.dp
 
 /**
  * Блок настроек внешнего вида: плотность списков, порядок и состав разделов
@@ -63,7 +75,10 @@ private val NavRowHeight = 60.dp
  * поэтому предпросмотр и обычные экраны всегда согласованы.
  */
 @Composable
-fun UiConfigSettingsSection(modifier: Modifier = Modifier) {
+fun UiConfigSettingsSection(
+    modifier: Modifier = Modifier,
+    colors: AnixartSettingsColors,
+) {
     val viewModel = LocalUiConfigViewModel.current
     val config = LocalUiConfig.current
     // На TV перетаскивание неудобно, поэтому порядок меняется стрелками.
@@ -72,63 +87,116 @@ fun UiConfigSettingsSection(modifier: Modifier = Modifier) {
     var showStartDialog by remember { mutableStateOf(false) }
 
     Column(modifier) {
-        SubHeader(stringResource(R.string.ui_customization_title))
-        UiConfigPreview(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        AnixartCategoryLabel(stringResource(R.string.ui_customization_title), colors)
 
-        SettingsRow(
-            icon = { Icon(Icons.Outlined.ViewAgenda, contentDescription = null) },
-            title = stringResource(R.string.list_density_title),
-            description = stringResource(R.string.list_density_description),
-            value = stringResource(config.listDensity.labelRes),
-            onClick = { showDensityDialog = true },
-        )
+        AnixartPreferenceGroup(count = 3) { index ->
+            when (index) {
+                0 -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .background(
+                            colors.card,
+                            anixartPreferenceSegmentShape(index, 3),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                ) {
+                    UiConfigPreview(colors = colors)
+                }
+                1 -> AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.ViewAgenda, colors) },
+                    title = stringResource(R.string.list_density_title),
+                    summary = stringResource(R.string.list_density_description),
+                    index = index,
+                    count = 3,
+                    colors = colors,
+                    onClick = { showDensityDialog = true },
+                    trailing = {
+                        Text(
+                            stringResource(config.listDensity.labelRes),
+                            color = colors.summary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+                else -> AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.PlayCircle, colors) },
+                    title = stringResource(R.string.start_section_title),
+                    summary = buildString {
+                        append(stringResource(R.string.start_section_description))
+                        if (config.startSection in config.hiddenSections) {
+                            append(" · ")
+                            append(stringResource(R.string.start_section_hidden_fallback))
+                        }
+                    },
+                    index = index,
+                    count = 3,
+                    colors = colors,
+                    onClick = { showStartDialog = true },
+                    trailing = {
+                        Text(
+                            navSectionLabel(config.startSection),
+                            color = colors.summary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                        )
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
 
         NavSectionOrderList(
             config = config,
             useArrows = useArrows,
+            colors = colors,
             onOrderChange = viewModel::setNavOrder,
             onVisibilityChange = viewModel::setSectionHidden,
         )
-
-        SettingsRow(
-            icon = { Icon(Icons.Outlined.PlayCircle, contentDescription = null) },
-            title = stringResource(R.string.start_section_title),
-            description = buildString {
-                append(stringResource(R.string.start_section_description))
-                if (config.startSection in config.hiddenSections) {
-                    append(" · ")
-                    append(stringResource(R.string.start_section_hidden_fallback))
-                }
-            },
-            value = navSectionLabel(config.startSection),
-            onClick = { showStartDialog = true },
-        )
         Text(
             text = stringResource(R.string.start_section_applies_on_restart),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            color = colors.summary,
+            fontSize = 13.sp,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
+        Spacer(Modifier.height(16.dp))
 
-        SubHeader(stringResource(R.string.player_elements_title))
-        SwitchRow(
-            title = stringResource(R.string.player_show_cover),
-            description = stringResource(R.string.player_show_cover_description),
-            checked = config.playerShowCover,
-            onCheckedChange = viewModel::setPlayerShowCover,
-        )
-        SwitchRow(
-            title = stringResource(R.string.player_show_track_title),
-            description = stringResource(R.string.player_show_track_title_description),
-            checked = config.playerShowTrackTitle,
-            onCheckedChange = viewModel::setPlayerShowTrackTitle,
-        )
-        SwitchRow(
-            title = stringResource(R.string.player_show_remaining),
-            description = stringResource(R.string.player_show_remaining_description),
-            checked = config.playerShowRemaining,
-            onCheckedChange = viewModel::setPlayerShowRemaining,
-        )
+        AnixartCategoryLabel(stringResource(R.string.player_elements_title), colors)
+        AnixartPreferenceGroup(count = 3) { index ->
+            when (index) {
+                0 -> AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.Image, colors) },
+                    title = stringResource(R.string.player_show_cover),
+                    summary = stringResource(R.string.player_show_cover_description),
+                    index = index,
+                    count = 3,
+                    colors = colors,
+                    onClick = { viewModel.setPlayerShowCover(!config.playerShowCover) },
+                    trailing = { AnixartSwitch(checked = config.playerShowCover, colors = colors) },
+                )
+                1 -> AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.TextFields, colors) },
+                    title = stringResource(R.string.player_show_track_title),
+                    summary = stringResource(R.string.player_show_track_title_description),
+                    index = index,
+                    count = 3,
+                    colors = colors,
+                    onClick = { viewModel.setPlayerShowTrackTitle(!config.playerShowTrackTitle) },
+                    trailing = { AnixartSwitch(checked = config.playerShowTrackTitle, colors = colors) },
+                )
+                else -> AnixartPreferenceRow(
+                    icon = { AnixartPreferenceIcon(Icons.Filled.AccessTime, colors) },
+                    title = stringResource(R.string.player_show_remaining),
+                    summary = stringResource(R.string.player_show_remaining_description),
+                    index = index,
+                    count = 3,
+                    colors = colors,
+                    onClick = { viewModel.setPlayerShowRemaining(!config.playerShowRemaining) },
+                    trailing = { AnixartSwitch(checked = config.playerShowRemaining, colors = colors) },
+                )
+            }
+        }
     }
 
     if (showDensityDialog) {
@@ -158,76 +226,6 @@ fun UiConfigSettingsSection(modifier: Modifier = Modifier) {
             },
             onDismiss = { showStartDialog = false },
         )
-    }
-}
-
-@Composable
-private fun SubHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
-}
-
-/** Строка настройки: значок, описание и текущее значение справа. */
-@Composable
-private fun SettingsRow(
-    icon: @Composable () -> Unit,
-    title: String,
-    description: String,
-    value: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .tvFocus()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.padding(end = 16.dp)) { icon() }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun SwitchRow(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -289,6 +287,7 @@ private fun <T> ChoiceDialog(
 private fun NavSectionOrderList(
     config: UiConfig,
     useArrows: Boolean,
+    colors: AnixartSettingsColors,
     onOrderChange: (List<NavSection>) -> Unit,
     onVisibilityChange: (NavSection, Boolean) -> Unit,
 ) {
@@ -313,8 +312,9 @@ private fun NavSectionOrderList(
         }
     }
 
-    Column(Modifier.padding(vertical = 4.dp)) {
-        order.forEachIndexed { index, section ->
+    Column {
+        AnixartPreferenceGroup(count = order.size) { index ->
+            val section = order[index]
             NavSectionRow(
                 section = section,
                 isHidden = section in config.hiddenSections,
@@ -330,21 +330,23 @@ private fun NavSectionOrderList(
                 },
                 dragState = dragState,
                 index = index,
+                count = order.size,
+                colors = colors,
                 onVisibilityChange = { onVisibilityChange(section, it) },
             )
         }
         if (config.visibleSections.none { it in NavSection.CONFIGURED }) {
             Text(
                 text = stringResource(R.string.nav_section_last_visible),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                color = colors.summary,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }
     }
 }
 
-/** Строка раздела: ручка или стрелки, значок, название, чекбокс видимости. */
+/** Строка раздела в стиле Anixart: иконка, название, чекбокс и ручка порядка. */
 @Composable
 private fun NavSectionRow(
     section: NavSection,
@@ -359,13 +361,21 @@ private fun NavSectionRow(
     onStep: (Int) -> Unit,
     dragState: NavOrderDragState,
     index: Int,
+    count: Int,
+    colors: AnixartSettingsColors,
     onVisibilityChange: (Boolean) -> Unit,
 ) {
-    val contentAlpha = if (isHidden) 0.45f else 1f
-    Row(
+    val canChangeVisibility = isHidden || canHide
+    AnixartPreferenceRow(
+        icon = { AnixartPreferenceIcon(navSectionIcon(section), colors) },
+        title = navSectionLabel(section),
+        summary = if (isStart) stringResource(R.string.nav_section_start_badge) else null,
+        index = index,
+        count = count,
+        colors = colors,
+        enabled = canChangeVisibility,
+        onClick = { onVisibilityChange(!isHidden) },
         modifier = Modifier
-            .fillMaxWidth()
-            .height(NavRowHeight)
             .zIndex(if (isDragging) 1f else 0f)
             .graphicsLayer {
                 translationY = dragOffset
@@ -375,59 +385,44 @@ private fun NavSectionRow(
                     scaleY = 1.02f
                 }
             }
-            .background(
-                if (isDragging) {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+            .onGloballyPositioned { dragState.onRowHeightMeasured(it.size.height) },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (useArrows) {
+                    IconButton(
+                        onClick = { onStep(-1) },
+                        enabled = !isFirst,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowUp,
+                            contentDescription = stringResource(R.string.nav_move_up),
+                            tint = colors.summary.copy(alpha = if (isFirst) 0.3f else 1f),
+                        )
+                    }
+                    IconButton(
+                        onClick = { onStep(1) },
+                        enabled = !isLast,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.nav_move_down),
+                            tint = colors.summary.copy(alpha = if (isLast) 0.3f else 1f),
+                        )
+                    }
                 } else {
-                    Color.Transparent
-                },
-            )
-            .onGloballyPositioned { dragState.onRowHeightMeasured(it.size.height) }
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (useArrows) {
-            IconButton(onClick = { onStep(-1) }, enabled = !isFirst) {
-                Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.nav_move_up))
-            }
-            IconButton(onClick = { onStep(1) }, enabled = !isLast) {
-                Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.nav_move_down))
-            }
-        } else {
-            // Ручка активна у всех строк: первую можно перетащить вниз,
-            // последнюю — вверх, а onDrag сам ограничивает крайние позиции.
-            DragHandle(index = index, dragState = dragState)
-        }
-        Spacer(Modifier.width(8.dp))
-        Icon(
-            imageVector = navSectionIcon(section),
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = navSectionLabel(section),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
-            )
-            if (isStart) {
-                Text(
-                    text = stringResource(R.string.nav_section_start_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    DragHandle(index = index, dragState = dragState, colors = colors)
+                }
+                Spacer(Modifier.width(8.dp))
+                AnixartCheckbox(
+                    checked = !isHidden,
+                    colors = colors,
+                    enabled = canChangeVisibility,
                 )
             }
-        }
-        // Скрытый раздел должен снова включаться, поэтому чекбокс неактивен
-        // только у последнего видимого — его нельзя скрыть.
-        Checkbox(
-            checked = !isHidden,
-            onCheckedChange = { onVisibilityChange(!it) },
-            enabled = isHidden || canHide,
-        )
-    }
+        },
+    )
 }
 
 /** Ручка перетаскивания: удержание и движение пальцем меняют порядок. */
@@ -435,6 +430,7 @@ private fun NavSectionRow(
 private fun DragHandle(
     index: Int,
     dragState: NavOrderDragState,
+    colors: AnixartSettingsColors,
 ) {
     val startDrag = rememberUpdatedState<(Int) -> Unit>(dragState::onDragStart)
     val drag = rememberUpdatedState<(Float) -> Unit>(dragState::onDrag)
@@ -459,7 +455,7 @@ private fun DragHandle(
         Icon(
             imageVector = Icons.Filled.DragHandle,
             contentDescription = stringResource(R.string.nav_drag_handle),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = colors.summary,
         )
     }
 }

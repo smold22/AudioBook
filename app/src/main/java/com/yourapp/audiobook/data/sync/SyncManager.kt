@@ -20,6 +20,8 @@ import com.google.gson.GsonBuilder
 import com.yourapp.audiobook.data.BookmarksStore
 import com.yourapp.audiobook.data.FavoritesStore
 import com.yourapp.audiobook.data.HistoryStore
+import com.yourapp.audiobook.data.LibraryStore
+import com.yourapp.audiobook.data.LibraryUpdatesStore
 import com.yourapp.audiobook.data.ProgressStore
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.data.WatchlistStore
@@ -58,6 +60,8 @@ class SyncManager(
     private val progressStore: ProgressStore,
     private val bookmarksStore: BookmarksStore,
     private val settingsStore: SettingsStore,
+    private val libraryStore: LibraryStore? = null,
+    private val libraryUpdatesStore: LibraryUpdatesStore? = null,
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -97,14 +101,17 @@ class SyncManager(
      */
     private fun observeLocalChanges() {
         scope.launch {
-            merge(
+            val flows = mutableListOf(
                 favoritesStore.changes,
                 watchlistStore.changes,
                 historyStore.changes,
                 progressStore.changes,
                 bookmarksStore.changes,
                 settingsStore.changes,
-            ).collect {
+            )
+            libraryStore?.changes?.let { flows += it }
+            libraryUpdatesStore?.changes?.let { flows += it }
+            merge(*flows.toTypedArray()).collect {
                 if (_state.value.syncing || _state.value.restoring) return@collect
                 syncStateStore.recordChange()
             }
@@ -384,6 +391,9 @@ class SyncManager(
             progress = progressStore.snapshot(),
             bookmarks = bookmarksStore.snapshot(),
             settings = settingsStore.snapshotAll(),
+            library = libraryStore?.snapshot().orEmpty(),
+            libraryUpdates = libraryUpdatesStore?.snapshot() ?: com.yourapp.audiobook.data.LibraryUpdatesState(),
+            libraryCollections = libraryStore?.snapshotCollections().orEmpty(),
         )
     }
 
@@ -392,7 +402,13 @@ class SyncManager(
             data.watchlist.isNotEmpty() ||
             data.history.isNotEmpty() ||
             data.progress.isNotEmpty() ||
-            data.bookmarks.isNotEmpty()
+            data.bookmarks.isNotEmpty() ||
+            data.library.isNotEmpty() ||
+            data.libraryUpdates.events.isNotEmpty() ||
+            data.libraryUpdates.series.isNotEmpty() ||
+            data.libraryUpdates.authors.isNotEmpty() ||
+            data.libraryUpdates.books.isNotEmpty() ||
+            data.libraryCollections.isNotEmpty()
 
     private suspend fun applyLocal(data: SyncData) {
         favoritesStore.restore(data.favorites)
@@ -401,6 +417,9 @@ class SyncManager(
         progressStore.restore(data.progress)
         bookmarksStore.restore(data.bookmarks)
         settingsStore.restoreAll(data.settings)
+        libraryStore?.restore(data.library)
+        libraryStore?.restoreCollections(data.libraryCollections)
+        libraryUpdatesStore?.restore(data.libraryUpdates)
     }
 
     fun currentUser(): FirebaseUser? = firebaseAuth.currentUser

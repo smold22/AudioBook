@@ -1,9 +1,11 @@
 package com.yourapp.audiobook
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
@@ -21,7 +23,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(
+                Color.argb(0xE6, 0xFF, 0xFB, 0xFE),
+                Color.argb(0xE6, 0x1C, 0x1B, 0x1F),
+            ),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = true
+        }
         lifecycleScope.launch {
             (application as AudioBookApplication).settingsStore.closeOnBackLongPress
                 .collect { closeOnBackLongPress = it }

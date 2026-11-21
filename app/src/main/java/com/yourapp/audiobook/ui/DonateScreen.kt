@@ -32,7 +32,6 @@ import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.yourapp.audiobook.R
-import dev.chrisbanes.haze.hazeSource
 
 private data class DonateOption(
     val title: String,
@@ -82,7 +81,7 @@ fun DonateScreen(navController: NavHostController) {
         Column(
             Modifier
                 .fillMaxSize()
-                .hazeSource(screenHaze())
+                
                 .verticalScroll(rememberScrollState())
                 .padding(top = GlassHeaderHeight, bottom = GlassBottomClearance, start = 16.dp, end = 16.dp),
         ) {

@@ -22,21 +22,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,6 +60,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import com.yourapp.audiobook.AudioBookApplication
+import com.yourapp.audiobook.data.UserLibraryCollection
 import com.yourapp.audiobook.download.DownloadService
 import com.yourapp.audiobook.download.DownloadStatus
 import com.yourapp.audiobook.source.api.AudioTrack
@@ -63,7 +70,6 @@ import com.yourapp.audiobook.ui.components.rememberDownloadStarter
 import com.yourapp.audiobook.ui.components.rememberTrackDownloadStarter
 import com.yourapp.audiobook.ui.config.uiMetrics
 import com.yourapp.audiobook.ui.theme.nowPlayingColor
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
 private const val MAX_DESCRIPTION_WORDS = 10
@@ -94,11 +100,20 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
     val downloadStates by app.downloadManager.states.collectAsStateWithLifecycle()
     val downloadedKeys by app.downloadManager.downloadedKeys.collectAsStateWithLifecycle()
     val downloadedTracks by app.downloadManager.downloadedTracks.collectAsStateWithLifecycle()
+    val finishedKeys by app.libraryStore.finishedKeys.collectAsStateWithLifecycle(initialValue = emptySet())
+    val isFinished = bookKey in finishedKeys
+    val updatesState by app.libraryUpdatesStore.state.collectAsStateWithLifecycle(
+        initialValue = com.yourapp.audiobook.data.LibraryUpdatesState(),
+    )
+    val collections by app.libraryStore.collections.collectAsStateWithLifecycle(initialValue = emptyList())
+    val collectionIdsWithBook = remember(collections, bookKey) {
+        collections.filter { c -> c.books.any { "${it.sourceId}:${it.id}" == bookKey } }.map { it.id }.toSet()
+    }
     val startDownload = rememberDownloadStarter(app, bookKey)
     val startTrackDownload = rememberTrackDownloadStarter(app, bookKey)
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().hazeSource(screenHaze())) {
+        Column(Modifier.fillMaxSize()) {
 
         when {
         state.error != null && state.details == null -> {
@@ -121,7 +136,8 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
         }
 
         else -> {
-            val details = state.details!!
+            val details = state.details ?: return@Box
+            val screenBook = state.book ?: details.book
             LazyColumn(
                 contentPadding = PaddingValues(top = GlassHeaderHeight + 4.dp, bottom = GlassBottomClearance),
                 modifier = Modifier.fillMaxSize(),
@@ -152,12 +168,13 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                             onShowAll = { navController.navigate("similar/${Uri.encode(bookKey)}") },
                             showAllLabel = "Ещё",
                             loading = state.similarLoading,
-                            emptyHint = "Не нашлось похожих книг",
+                            emptyHint = "Не найдено похожих книг",
                         )
                     }
                 }
-                val series = state.book?.seriesTitle
-                if (series != null && state.book?.seriesUrl != null) {
+                val series = screenBook.seriesTitle
+                val seriesUrl = screenBook.seriesUrl
+                if (series != null && seriesUrl != null) {
                     item(key = "seriesTitle") {
                         Text(
                             text = "Серия: $series",
@@ -166,16 +183,59 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    state.book?.seriesUrl?.let { seriesUrl ->
-                                        navController.navigate(
-                                            "series/${Uri.encode(app.bookCache.keyOf(state.book!!))}?url=${Uri.encode(seriesUrl)}&title=${Uri.encode(series)}",
-                                        )
-                                    }
+                                    navController.navigate(
+                                        "series/${Uri.encode(app.bookCache.keyOf(screenBook))}?url=${Uri.encode(seriesUrl)}&title=${Uri.encode(series)}",
+                                    )
                                 }
                                 .tvFocus()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
+                }
+                item(key = "libraryActions") {
+                    LibraryActions(
+                        book = screenBook,
+                        details = details,
+                        seriesTitle = series,
+                        seriesUrl = seriesUrl,
+                        isFinished = isFinished,
+                        updatesState = updatesState,
+                        collections = collections,
+                        collectionIdsWithBook = collectionIdsWithBook,
+                        onToggleFinished = {
+                            val b = state.book ?: details.book
+                            scope.launch { app.libraryStore.toggleFinished(b) }
+                        },
+                        onToggleSeries = {
+                            val b = state.book ?: details.book
+                            val su = b.seriesUrl ?: return@LibraryActions
+                            val st = b.seriesTitle ?: series ?: "Серия"
+                            val seed = (state.details?.seriesBooks.orEmpty() + b).map { "${it.sourceId}:${it.id}" }.toSet()
+                            scope.launch { app.libraryUpdatesStore.toggleSeries(b.sourceId, su, st, seed) }
+                        },
+                        onToggleAuthor = {
+                            val author = (state.book ?: details.book).author ?: return@LibraryActions
+                            scope.launch { app.libraryUpdatesStore.toggleAuthor(author, "author") }
+                        },
+                        onToggleReader = {
+                            val reader = (state.book ?: details.book).reader ?: return@LibraryActions
+                            scope.launch { app.libraryUpdatesStore.toggleAuthor(reader, "reader") }
+                        },
+                        onToggleBookUpdates = {
+                            val b = state.book ?: details.book
+                            scope.launch { app.libraryUpdatesStore.toggleBook(b, details.tracks.size) }
+                        },
+                        onSetBookInCollection = { collectionId, inCollection ->
+                            val b = state.book ?: details.book
+                            scope.launch {
+                                if (inCollection) {
+                                    app.libraryStore.addBookToCollection(collectionId, b)
+                                } else {
+                                    app.libraryStore.removeBookFromCollection(collectionId, "${b.sourceId}:${b.id}")
+                                }
+                            }
+                        },
+                    )
                 }
                 if (details.tracks.isNotEmpty()) {
                     state.progress?.let { progress ->
@@ -183,9 +243,13 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                             Button(
                                 onClick = { viewModel.continuePlayback() },
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
                             ) {
                                 Text(
-                                    "Продолжить с главы ${progress.trackIndex + 1} · ${formatMs(progress.positionMs)}",
+                                    "Продолжить с главы ${progress.trackIndex + 1} — ${formatMs(progress.positionMs)}",
                                 )
                             }
                         }
@@ -193,7 +257,7 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                 }
                 item {
                     Text(
-                        if (details.tracks.isEmpty() && details.torrentUrl != null) {
+                        if (details.tracks.isEmpty() && details.torrentUrl != null && downloadsAvailable) {
                             "Скачать и слушать"
                         } else {
                             "Главы (${details.tracks.size})"
@@ -204,7 +268,14 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                 }
                 if (details.tracks.isEmpty()) {
                     item {
-                        if (details.torrentUrl != null) {
+                        if (details.torrentUrl != null && !downloadsAvailable) {
+                            Text(
+                                "Скачивание книг недоступно в ТВ-интерфейсе",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        } else if (details.torrentUrl != null) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             ) {
@@ -282,18 +353,27 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                     IconButton(onClick = { scope.launch { app.favoritesStore.toggle(book) } }) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = "Избранное",
+                            contentDescription = "В избранное",
                             tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = { scope.launch { app.watchlistStore.toggle(book) } }) {
                         Icon(
                             imageVector = if (isInWatchlist) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = "Буду слушать",
+                            contentDescription = "В список",
                             tint = if (isInWatchlist) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    DownloadButton(app, bookKey)
+                    IconButton(onClick = { scope.launch { app.libraryStore.toggleFinished(book) } }) {
+                        Icon(
+                            imageVector = if (isFinished) Icons.Filled.CheckCircle else Icons.Filled.Check,
+                            contentDescription = if (isFinished) "Убрать из прочитанных" else "Отметить прочитанным",
+                            tint = if (isFinished) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (downloadsAvailable) {
+                        DownloadButton(app, bookKey)
+                    }
                 }
             }
         }
@@ -396,6 +476,146 @@ private fun BookHeader(
 }
 
 @Composable
+private fun LibraryActions(
+    book: com.yourapp.audiobook.source.api.Book,
+    details: com.yourapp.audiobook.source.api.BookDetails,
+    seriesTitle: String?,
+    seriesUrl: String?,
+    isFinished: Boolean,
+    updatesState: com.yourapp.audiobook.data.LibraryUpdatesState,
+    collections: List<UserLibraryCollection>,
+    collectionIdsWithBook: Set<String>,
+    onToggleFinished: () -> Unit,
+    onToggleSeries: () -> Unit,
+    onToggleAuthor: () -> Unit,
+    onToggleReader: () -> Unit,
+    onToggleBookUpdates: () -> Unit,
+    onSetBookInCollection: (collectionId: String, inCollection: Boolean) -> Unit,
+) {
+    val bookKey = "${book.sourceId}:${book.id}"
+    val seriesFollowed = seriesUrl != null && updatesState.series.any {
+        it.sourceId == book.sourceId && it.seriesUrl == seriesUrl
+    }
+    val authorFollowed = book.author?.let { name ->
+        updatesState.authors.any { it.name.equals(name, ignoreCase = true) && it.mode == "author" }
+    } == true
+    val readerFollowed = book.reader?.let { name ->
+        updatesState.authors.any { it.name.equals(name, ignoreCase = true) && it.mode == "reader" }
+    } == true
+    val bookFollowed = updatesState.books.any { it.bookKey == bookKey }
+    var showCollectionsDialog by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            "Библиотека и обновления",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = isFinished,
+                onClick = onToggleFinished,
+                label = { Text(if (isFinished) "Прочитано" else "В прочитанные") },
+            )
+            FilterChip(
+                selected = collectionIdsWithBook.isNotEmpty(),
+                onClick = { showCollectionsDialog = true },
+                label = {
+                    val label = when {
+                        collections.isEmpty() -> "В мои библиотеки"
+                        collectionIdsWithBook.isEmpty() -> "В мои библиотеки"
+                        collectionIdsWithBook.size == 1 -> "В библиотеке (1)"
+                        else -> "В библиотеках (${collectionIdsWithBook.size})"
+                    }
+                    Text(label)
+                },
+            )
+            if (!seriesUrl.isNullOrBlank()) {
+                FilterChip(
+                    selected = seriesFollowed,
+                    onClick = onToggleSeries,
+                    label = { Text(if (seriesFollowed) "Серия: слежу" else "Следить за серией") },
+                )
+            }
+            if (!book.author.isNullOrBlank()) {
+                FilterChip(
+                    selected = authorFollowed,
+                    onClick = onToggleAuthor,
+                    label = { Text(if (authorFollowed) "Автор: слежу" else "Следить за автором") },
+                )
+            }
+            if (!book.reader.isNullOrBlank()) {
+                FilterChip(
+                    selected = readerFollowed,
+                    onClick = onToggleReader,
+                    label = { Text(if (readerFollowed) "Чтец: слежу" else "Следить за чтецом") },
+                )
+            }
+            if (details.tracks.isNotEmpty()) {
+                FilterChip(
+                    selected = bookFollowed,
+                    onClick = onToggleBookUpdates,
+                    label = { Text(if (bookFollowed) "Главы: слежу" else "Следить за главами") },
+                )
+            }
+        }
+        Text(
+            "Обновления проверяются в «Библиотеке» → «Обновления». Свои библиотеки (вкладки) создаются в «Библиотеке».",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+
+    if (showCollectionsDialog) {
+        AlertDialog(
+            onDismissRequest = { showCollectionsDialog = false },
+            title = { Text("Мои библиотеки") },
+            text = {
+                if (collections.isEmpty()) {
+                    Text("У вас пока нет своих библиотек. Создайте вкладку в «Библиотеке» (кнопка «Новая»).")
+                } else {
+                    Column {
+                        collections.forEach { collection ->
+                            val inCollection = collection.id in collectionIdsWithBook
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSetBookInCollection(collection.id, !inCollection) }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = inCollection,
+                                    onCheckedChange = { checked ->
+                                        onSetBookInCollection(collection.id, checked)
+                                    },
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = collection.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCollectionsDialog = false }) { Text("Готово") }
+            },
+        )
+    }
+}
+
+@Composable
 private fun TrackRow(
     track: AudioTrack,
     index: Int,
@@ -441,24 +661,26 @@ private fun TrackRow(
                 )
             }
         }
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            when {
-                downloading -> CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                downloaded -> Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = "Трек скачан",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                else -> IconButton(onClick = onDownload, enabled = downloadEnabled) {
-                    Icon(
-                        imageVector = Icons.Filled.Download,
-                        contentDescription = "Скачать трек",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (downloadsAvailable) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                when {
+                    downloading -> CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
                     )
+                    downloaded -> Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = "Трек скачан",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    else -> IconButton(onClick = onDownload, enabled = downloadEnabled) {
+                        Icon(
+                            imageVector = Icons.Filled.Download,
+                            contentDescription = "Скачать трек",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
