@@ -7,11 +7,16 @@ import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.source.api.BookDetails
 import com.yourapp.audiobook.source.api.Genre
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import org.jsoup.Jsoup
 import java.net.URLEncoder
 
 class UkNigSource(
-    private val client: OkHttpClient = buildClient(),
+    // Сайт периодически отвечает 400 на HTTP/2-запросы Android-OkHttp;
+    // по HTTP/1.1 те же страницы отдаются стабильно.
+    private val client: OkHttpClient = buildClient().newBuilder()
+        .protocols(listOf(Protocol.HTTP_1_1))
+        .build(),
 ) : AudiobookSource {
 
     override val id = "uknig"
@@ -163,7 +168,13 @@ class UkNigSource(
                 if (!element.isJsonObject) return@mapNotNull null
                 val obj = element.asJsonObject
                 val trackTitle = obj.get("title")?.asString ?: return@mapNotNull null
-                val file = obj.get("file")?.asString ?: return@mapNotNull null
+                // Плейлист может содержать две резервные ссылки через " or ";
+                // берём первую, иначе URL получается невалидным.
+                val file = obj.get("file")?.asString
+                    ?.substringBefore(" or ")
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
                 AudioTrack(title = trackTitle, url = file)
             }
         } catch (_: Exception) {

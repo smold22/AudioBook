@@ -323,18 +323,28 @@ suspend fun activeSource(): AudiobookSource? {
     fun normalizeGenreName(name: String): String =
         name.trim().replace(Regex("\\s+"), " ").lowercase()
 
-    suspend fun searchAll(query: String, page: Int): List<Book> = coroutineScope {
+    /**
+     * Поиск по всем доступным источникам. [allowedSourceIds] ограничивает набор
+     * источников (например, выбранными галочками в поиске); `null` — все источники.
+     */
+    suspend fun searchAll(
+        query: String,
+        page: Int,
+        allowedSourceIds: Set<String>? = null,
+    ): List<Book> = coroutineScope {
         val hidden = settingsStore.hiddenSourceIds()
-        sourceRegistry.sources.filter { it.id !in hidden }.map { source ->
-            async {
-                if (sourceCooldown.isCoolingDown(source.id)) return@async emptyList()
-                withTimeoutOrNull(SEARCH_SOURCE_TIMEOUT_MS) {
-                    runCatching { source.search(query, page) }
-                        .onFailure { if (isBlockError(it)) sourceCooldown.mark(source.id) }
-                        .getOrDefault(emptyList())
-                }?.take(MAX_RESULTS_PER_SOURCE) ?: emptyList()
-            }
-        }.awaitAll().flatten()
+        sourceRegistry.sources
+            .filter { it.id !in hidden && (allowedSourceIds == null || it.id in allowedSourceIds) }
+            .map { source ->
+                async {
+                    if (sourceCooldown.isCoolingDown(source.id)) return@async emptyList()
+                    withTimeoutOrNull(SEARCH_SOURCE_TIMEOUT_MS) {
+                        runCatching { source.search(query, page) }
+                            .onFailure { if (isBlockError(it)) sourceCooldown.mark(source.id) }
+                            .getOrDefault(emptyList())
+                    }?.take(MAX_RESULTS_PER_SOURCE) ?: emptyList()
+                }
+            }.awaitAll().flatten()
     }
 
     fun isBlockError(e: Throwable): Boolean {

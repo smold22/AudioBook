@@ -505,8 +505,19 @@ private fun NavGraphBuilder.appRoutes(navController: NavHostController, canDownl
     composable("new") {
         NewBooksScreen(navController)
     }
-    composable("search") {
-        SearchScreen(navController)
+    composable(
+        route = "search?q={q}",
+        arguments = listOf(
+            navArgument("q") {
+                type = NavType.StringType
+                defaultValue = ""
+            },
+        ),
+    ) { entry ->
+        SearchScreen(
+            navController = navController,
+            initialQuery = entry.arguments?.getString("q").orEmpty(),
+        )
     }
     composable("genres") {
         GenresScreen(navController)

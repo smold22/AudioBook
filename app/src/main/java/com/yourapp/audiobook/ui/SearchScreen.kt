@@ -28,14 +28,9 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,32 +53,28 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.SettingsStore
+import com.yourapp.audiobook.ui.components.SourceFilterField
 import com.yourapp.audiobook.ui.components.bookItems
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(navController: NavHostController) {
+fun SearchScreen(navController: NavHostController, initialQuery: String = "") {
     val app = LocalContext.current.applicationContext as AudioBookApplication
     val viewModel: SearchViewModel = viewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val rawViewMode by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = null)
-    val isTv = uiMode == SettingsStore.UI_MODE_TV
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV.
-    val viewMode = if (rawViewMode == SettingsStore.VIEW_GRID3 && !isLandscapeOrTv) SettingsStore.VIEW_GRID else rawViewMode
-    // Compute span count for grid layout based on view mode and TV mode
-    val spanCount = when {
-        viewMode == SettingsStore.VIEW_LIST -> 1
-        viewMode == SettingsStore.VIEW_GRID -> 2
-        viewMode == SettingsStore.VIEW_GRID3 -> if (isTv) 5 else 3
-        else -> 2 // default fallback
-    }
+    val viewMode = effectiveViewMode(rawViewMode)
+    val spanCount = viewSpanCount(viewMode)
     val sources = app.sourceRegistry.sources
+    val hiddenSourceIds by app.settingsStore.hiddenSources.collectAsStateWithLifecycle(initialValue = emptySet())
+    val availableSources = remember(sources, hiddenSourceIds) {
+        sources.filter { it.id !in hiddenSourceIds }
+    }
+    val allSourceIds = remember(availableSources) { availableSources.mapTo(linkedSetOf()) { it.id } }
     val history by app.searchHistory.queries.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
     var hasSearched by remember { mutableStateOf(false) }
 
     fun runSearch() {
@@ -93,22 +84,37 @@ fun SearchScreen(navController: NavHostController) {
         scope.launch { app.searchHistory.add(q) }
         viewModel.search(q)
     }
-    var selectedSourceId by remember { mutableStateOf<String?>(null) }
-    var sourceMenuExpanded by remember { mutableStateOf(false) }
+    // null — выбраны все источники; пустое множество — ни одного.
+    var selectedSources by remember { mutableStateOf<Set<String>?>(null) }
     var exactSearch by remember { mutableStateOf(false) }
     var searchByTitle by remember { mutableStateOf(true) }
     var searchByAuthor by remember { mutableStateOf(true) }
     var searchByReader by remember { mutableStateOf(true) }
     var filtersExpanded by remember { mutableStateOf(false) }
 
-    val shouldLoadMore by remember {
+    val currentSelection = selectedSources
+    val selectedCount = currentSelection?.size ?: availableSources.size
+    val noSourcesSelected = selectedCount == 0
+
+    LaunchedEffect(selectedSources) {
+        viewModel.setSources(selectedSources)
+    }
+
+    // Переход из меню книги: сразу ищем её название на всех источниках.
+    LaunchedEffect(initialQuery) {
+        val q = initialQuery.trim()
+        if (q.isEmpty()) return@LaunchedEffect
+        hasSearched = true
+        selectedSources = null
+        viewModel.setSources(null)
+        scope.launch { app.searchHistory.add(q) }
+        viewModel.search(q)
+    }
+
+    val shouldLoadMore by remember(spanCount) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val displayCount = when (viewMode) {
-                SettingsStore.VIEW_GRID3 -> (state.books.size + 2) / 3
-                SettingsStore.VIEW_GRID -> (state.books.size + 1) / 2
-                else -> state.books.size
-            }
+            val displayCount = (state.books.size + spanCount - 1) / spanCount
             displayCount >= 5 && lastVisible >= (displayCount / 4)
         }
     }
@@ -116,8 +122,12 @@ fun SearchScreen(navController: NavHostController) {
         if (shouldLoadMore) viewModel.loadMore()
     }
 
-    val groupedBooks = remember(state.books) {
-        if (selectedSourceId == null) state.books.groupBy { it.sourceId } else emptyMap()
+    val groupedBooks = remember(state.books, selectedSources, allSourceIds) {
+        val selection = selectedSources
+        val groupBySource = selection == null ||
+            selection.containsAll(allSourceIds) ||
+            selection.size > 1
+        if (groupBySource) state.books.groupBy { it.sourceId } else emptyMap()
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -144,54 +154,14 @@ fun SearchScreen(navController: NavHostController) {
                 Icon(Icons.Filled.Search, contentDescription = "Поиск")
             }
         }
-        ExposedDropdownMenuBox(
-            expanded = sourceMenuExpanded,
-            onExpandedChange = { sourceMenuExpanded = it },
-        ) {
-            OutlinedTextField(
-                value = sources.firstOrNull { it.id == selectedSourceId }?.name ?: "Все источники",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Источник поиска") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sourceMenuExpanded) },
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            )
-            ExposedDropdownMenu(
-                expanded = sourceMenuExpanded,
-                onDismissRequest = { sourceMenuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Все источники") },
-                    onClick = {
-                        sourceMenuExpanded = false
-                        selectedSourceId = null
-                        viewModel.setSource(null)
-                    },
-                )
-                sources.forEach { source ->
-                    DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(source.name)
-                                Text(
-                                    source.baseUrl,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        onClick = {
-                            sourceMenuExpanded = false
-                            selectedSourceId = source.id
-                            viewModel.setSource(source.id)
-                        },
-                    )
-                }
-            }
-        }
+        SourceFilterField(
+            sources = availableSources,
+            selected = selectedSources,
+            onSelectionChange = { selectedSources = it },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -267,7 +237,14 @@ fun SearchScreen(navController: NavHostController) {
         }
 
         if (state.books.isEmpty() && !state.loading && state.error == null) {
-            if (history.isNotEmpty()) {
+            if (noSourcesSelected) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Выберите хотя бы один источник для поиска",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else if (history.isNotEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

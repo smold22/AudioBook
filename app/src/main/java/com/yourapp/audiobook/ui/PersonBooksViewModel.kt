@@ -29,6 +29,16 @@ class PersonBooksViewModel(
     private var searchJob: Job? = null
     private var searchGeneration = 0L
 
+    /** Выбранные источники; `null` — все доступные. */
+    private var sourceIds: Set<String>? = null
+
+    /** Ограничивает поиск выбранными источниками; `null` — искать везде. */
+    fun setSources(newSourceIds: Set<String>?) {
+        if (sourceIds == newSourceIds) return
+        sourceIds = newSourceIds
+        refresh()
+    }
+
     override suspend fun loadPage(page: Int): List<Book> {
         // Не используется: загрузка идёт через собственный прогрессивный [loadMore].
         return emptyList()
@@ -57,7 +67,10 @@ class PersonBooksViewModel(
             mutateState { it.copy(loading = true, error = null) }
             try {
                 val hidden = appContext.settingsStore.hiddenSourceIds()
-                val sources = appContext.sourceRegistry.sources.filter { it.id !in hidden }
+                val allowed = sourceIds
+                val sources = appContext.sourceRegistry.sources.filter {
+                    it.id !in hidden && (allowed == null || it.id in allowed)
+                }
                 val deadKeys = appContext.deadBooksStore.snapshot()
                 var page = currentPage + 1
                 var totalKept = 0

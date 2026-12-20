@@ -109,22 +109,26 @@ class KnigaVuheSource(
     private fun parseBooks(html: String): List<Book> {
         val doc = Jsoup.parse(html, baseUrl)
         val container = doc.selectFirst("#books_updates_list, #books_list") ?: return emptyList()
-        return container.select(".bookkitem").mapNotNull { item ->
-            if (item.selectFirst(".bookkitem_litres_icon") != null) return@mapNotNull null
-            val nameEl = item.selectFirst(".bookkitem_name")
-            val link = nameEl?.child(0) ?: return@mapNotNull null
+        // Сайт перешёл с классов .bookkitem на .bookitem; оставляем поддержку обоих.
+        return container.select(".bookitem, .bookkitem").mapNotNull { item ->
+            if (item.selectFirst("[class*=litres], .bookkitem_litres_icon") != null) return@mapNotNull null
+            val nameEl = item.selectFirst(".bookitem_name, .bookkitem_name")
+            val link = nameEl?.selectFirst("a") ?: nameEl?.child(0) ?: return@mapNotNull null
             val href = link.absUrl("href").takeIf { it.isNotBlank() }
                 ?: (baseUrl + if (link.attr("href").startsWith("/")) link.attr("href") else "/" + link.attr("href"))
             val title = link.text().trim()
             if (title.isBlank()) return@mapNotNull null
             val cover = item.selectFirst("img")?.attr("src")?.substringBefore("?")?.toNullIfBlank()
-            val author = item.select(".bookkitem_author a").eachText().joinToString(", ").toNullIfBlank()
-            val reader = item.select(".bookkitem_meta_block a[href*=/reader/]")
+            val author = item.select(".bookitem_author a, .bookkitem_author a")
                 .eachText().joinToString(", ").toNullIfBlank()
-            val genre = item.selectFirst(".bookkitem_genre a")?.text().toNullIfBlank()
-            val time = item.selectFirst(".bookkitem_meta_time")?.text().toNullIfBlank()
-            val seriesLink = item.selectFirst(".bookkitem_meta_block a[href*=/series/]")
-            val seriesIndex = item.selectFirst(".bookkitem_serie_index")?.text()
+            val reader = item.select(".bookitem_meta_block a[href*=/reader/], .bookkitem_meta_block a[href*=/reader/]")
+                .eachText().joinToString(", ").toNullIfBlank()
+            val genre = item.selectFirst(".bookitem_genre a, .bookkitem_genre a")?.text().toNullIfBlank()
+            val time = item.selectFirst(".bookitem_meta_time, .bookkitem_meta_time")?.text().toNullIfBlank()
+            val seriesLink = item.selectFirst(
+                ".bookitem_meta_block a[href*=/series/], .bookkitem_meta_block a[href*=/series/]"
+            )
+            val seriesIndex = item.selectFirst(".bookitem_serie_index, .bookkitem_serie_index")?.text()
                 ?.filter(Char::isDigit)?.toIntOrNull()
             Book(
                 sourceId = id,

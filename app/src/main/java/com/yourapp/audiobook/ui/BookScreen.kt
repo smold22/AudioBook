@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -290,7 +291,11 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                                 Button(
                                     onClick = startDownload,
                                     enabled = !downloaded && state?.status != DownloadStatus.DOWNLOADING,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    // На планшете не растягиваем кнопку на всю ширину:
+                                    // на узком экране она по-прежнему занимает весь ряд.
+                                    modifier = Modifier
+                                        .widthIn(max = 420.dp)
+                                        .fillMaxWidth(),
                                 ) {
                                     when {
                                         downloaded -> Text("Книга скачана")

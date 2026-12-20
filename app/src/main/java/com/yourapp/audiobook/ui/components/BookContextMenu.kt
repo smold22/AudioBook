@@ -22,7 +22,8 @@ val LocalNavController = staticCompositionLocalOf<NavHostController?> { null }
 
 /**
  * Контекстное меню книги, открываемое долгим нажатием на карточку:
- * «Найти все книги автора» и «Найти книги этого чтеца».
+ * «Найти книгу на всех серверах», «Найти все книги автора»
+ * и «Найти книги этого чтеца».
  */
 @Composable
 fun BookContextMenu(book: Book?, onDismiss: () -> Unit) {
@@ -30,10 +31,6 @@ fun BookContextMenu(book: Book?, onDismiss: () -> Unit) {
     val nav = LocalNavController.current ?: return
     val author = book.author?.takeIf { it.isNotBlank() }
     val reader = book.reader?.takeIf { it.isNotBlank() }
-    if (author == null && reader == null) {
-        onDismiss()
-        return
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -46,6 +43,13 @@ fun BookContextMenu(book: Book?, onDismiss: () -> Unit) {
         },
         text = {
             Column(Modifier.fillMaxWidth()) {
+                BookContextMenuItem(
+                    label = "Найти книгу на всех серверах",
+                    onClick = {
+                        onDismiss()
+                        nav.navigate("search?q=${Uri.encode(bookSearchQuery(book))}")
+                    },
+                )
                 if (author != null) {
                     BookContextMenuItem(
                         label = "Найти все книги автора",

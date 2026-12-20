@@ -472,6 +472,9 @@ class SettingsStore(context: Context) {
         const val VIEW_LIST = "list"
         const val VIEW_GRID = "grid"
         const val VIEW_GRID3 = "grid3"
+        const val VIEW_GRID4 = "grid4"
+        const val VIEW_GRID5 = "grid5"
+        const val VIEW_GRID6 = "grid6"
 
         const val FONT_SMALL = "small"
         const val FONT_MEDIUM = "medium"

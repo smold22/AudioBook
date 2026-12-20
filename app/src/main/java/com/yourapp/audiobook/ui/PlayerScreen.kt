@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -163,7 +164,15 @@ fun PlayerScreen(navController: NavHostController) {
         onDispose { viewModel.saveProgressNow() }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // Отступ системной панели навигации (жестовая полоса, кнопки, taskbar
+    // на планшетах) добавляем ко всему экрану: иначе на планшетах нижний ряд
+    // кнопок плеера уходит под неё, потому что высота панели там больше
+    // фиксированных 48.dp.
+    Column(
+        Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -442,7 +451,7 @@ fun PlayerScreen(navController: NavHostController) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 48.dp),
+                    .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ReaderSelector(

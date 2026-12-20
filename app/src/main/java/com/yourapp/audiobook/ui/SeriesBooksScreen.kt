@@ -49,26 +49,13 @@ fun SeriesBooksScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val rawViewMode by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV.
-    val viewMode = if (rawViewMode == SettingsStore.VIEW_GRID3 && !isLandscapeOrTv) SettingsStore.VIEW_GRID else rawViewMode
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = null)
-    val isTv = uiMode == SettingsStore.UI_MODE_TV
-    // Compute span count for grid layout based on view mode and TV mode
-    val spanCount = when {
-        viewMode == SettingsStore.VIEW_LIST -> 1
-        viewMode == SettingsStore.VIEW_GRID -> 2
-        viewMode == SettingsStore.VIEW_GRID3 -> if (isTv) 5 else 3
-        else -> 2 // default fallback
-    }
+    val viewMode = effectiveViewMode(rawViewMode)
+    val spanCount = viewSpanCount(viewMode)
 
-    val shouldLoadMore by remember {
+    val shouldLoadMore by remember(spanCount) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val displayCount = when (viewMode) {
-                SettingsStore.VIEW_GRID3 -> (state.books.size + 2) / 3
-                SettingsStore.VIEW_GRID -> (state.books.size + 1) / 2
-                else -> state.books.size
-            }
+            val displayCount = (state.books.size + spanCount - 1) / spanCount
             displayCount >= 5 && lastVisible >= (displayCount / 4)
         }
     }

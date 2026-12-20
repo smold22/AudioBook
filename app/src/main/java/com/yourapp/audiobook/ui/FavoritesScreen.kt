@@ -41,16 +41,8 @@ fun FavoritesScreen(navController: NavHostController) {
     val deadKeys by app.deadBooksStore.deadKeys.collectAsStateWithLifecycle(initialValue = emptySet())
     val hideFemaleAuthors by app.settingsStore.hideFemaleAuthors.collectAsStateWithLifecycle(initialValue = false)
     val rawViewMode by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV.
-    val viewMode = if (rawViewMode == SettingsStore.VIEW_GRID3 && !isLandscapeOrTv) SettingsStore.VIEW_GRID else rawViewMode
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = null)
-    val isTv = uiMode == SettingsStore.UI_MODE_TV
-    val spanCount = when {
-        viewMode == SettingsStore.VIEW_LIST -> 1
-        viewMode == SettingsStore.VIEW_GRID -> 2
-        viewMode == SettingsStore.VIEW_GRID3 -> if (isTv) 5 else 3
-        else -> 2 // default fallback
-    }
+    val viewMode = effectiveViewMode(rawViewMode)
+    val spanCount = viewSpanCount(viewMode)
     val visibleFavorites = remember(favorites, deadKeys, hideFemaleAuthors) {
         favorites.filterNot { book ->
             val author = book.author

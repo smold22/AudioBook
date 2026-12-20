@@ -6,7 +6,8 @@ import com.yourapp.audiobook.source.api.Book
 class SearchViewModel(app: Application) : BookListViewModel(app) {
 
     private var query: String = ""
-    private var sourceId: String? = null
+    /** Выбранные источники; `null` — все доступные. */
+    private var sourceIds: Set<String>? = null
     private var exactSearch = false
     private var searchByTitle = true
     private var searchByAuthor = true
@@ -17,9 +18,10 @@ class SearchViewModel(app: Application) : BookListViewModel(app) {
         refresh()
     }
 
-    fun setSource(newSourceId: String?) {
-        if (sourceId == newSourceId) return
-        sourceId = newSourceId
+    /** Ограничивает поиск выбранными источниками; `null` — искать везде. */
+    fun setSources(newSourceIds: Set<String>?) {
+        if (sourceIds == newSourceIds) return
+        sourceIds = newSourceIds
         refresh()
     }
 
@@ -39,18 +41,13 @@ class SearchViewModel(app: Application) : BookListViewModel(app) {
         refresh()
     }
 
-    fun selectedSourceId(): String? = sourceId
-
-    override suspend fun currentSourceId(): String? = sourceId
+    override suspend fun currentSourceId(): String? = sourceIds?.singleOrNull()
 
     override suspend fun loadPage(page: Int): List<Book> {
         if (query.isBlank()) return emptyList()
-        val target = sourceId
-        val results = if (target == null) {
-            appContext.searchAll(query, page)
-        } else {
-            appContext.sourceRegistry.get(target)?.search(query, page).orEmpty()
-        }
+        val allowed = sourceIds
+        if (allowed != null && allowed.isEmpty()) return emptyList()
+        val results = appContext.searchAll(query, page, allowed)
         return results.filter(::matchesQuery)
     }
 

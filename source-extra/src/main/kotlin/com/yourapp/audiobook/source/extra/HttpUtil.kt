@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -71,21 +72,76 @@ fun buildClient(): OkHttpClient = OkHttpClient.Builder()
 suspend fun getHtml(client: OkHttpClient, url: String, referer: String? = null): String =
     withContext(Dispatchers.IO) {
         var lastError: Exception? = null
-        repeat(MAX_ATTEMPTS) { attempt ->
+        var gatePassTried = false
+        // Один дополнительный проход нужен на случай страницы проверки сайта.
+        repeat(MAX_ATTEMPTS + 1) { attempt ->
             try {
                 val builder = Request.Builder().url(url)
                 if (referer != null) builder.header("Referer", referer)
                 client.newCall(builder.build()).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code} для $url")
-                    return@withContext response.body?.string() ?: throw IOException("Пустой ответ для $url")
+                    if (!response.isSuccessful) {
+                        // Некоторые DLE-сайты отвечают 403 вместо пустой страницы за пределами каталога.
+                        if (response.code == 403) return@withContext ""
+                        throw IOException("HTTP ${response.code} для $url")
+                    }
+                    val body = response.body?.string() ?: throw IOException("Пустой ответ для $url")
+                    if (isGatePage(body) && !gatePassTried) {
+                        gatePassTried = true
+                        if (passSiteGate(client, url, body)) {
+                            lastError = IOException("Проверка сайта пройдена: $url")
+                            return@use
+                        }
+                    }
+                    if (isGatePage(body)) throw IOException("Страница проверки сайта для $url")
+                    return@withContext body
                 }
             } catch (e: Exception) {
-                if (attempt == MAX_ATTEMPTS - 1) throw e
+                if (attempt == MAX_ATTEMPTS) throw e
                 lastError = e
                 delay(700L * (attempt + 1))
             }
         }
         throw lastError ?: IOException("Ошибка запроса для $url")
+    }
+
+/** Страница «Проверка, что вы человек» с кнопкой, которая ставит cookie. */
+private fun isGatePage(html: String): Boolean =
+    html.contains("__bgate.gif") && html.contains("Проверка, что вы человек")
+
+/**
+ * Часть сайтов запрашивает подтверждение «я не робот» кнопкой: её обработчик
+ * просто запрашивает /__bgate.gif с ключом из двух констант в HTML и получает cookie.
+ * Воспроизводим тот же запрос, чтобы источники работали без браузера.
+ */
+private suspend fun passSiteGate(client: OkHttpClient, url: String, html: String): Boolean =
+    withContext(Dispatchers.IO) {
+        val m = Regex("""m="([0-9a-fA-F]+)"""").find(html)?.groupValues?.get(1)
+        val x = Regex("""x="([0-9a-fA-F]+)"""").find(html)?.groupValues?.get(1)
+        if (m.isNullOrBlank() || x.isNullOrBlank() || m.length != x.length) return@withContext false
+        val key = buildString {
+            for (i in m.indices) {
+                val a = Character.digit(m[i], 16)
+                val b = Character.digit(x[i], 16)
+                if (a < 0 || b < 0) return@withContext false
+                append((a xor b).toString(16))
+            }
+        }
+        val parsed = url.toHttpUrlOrNull() ?: return@withContext false
+        val gifUrl = HttpUrl.Builder()
+            .scheme(parsed.scheme)
+            .host(parsed.host)
+            .port(parsed.port)
+            .addPathSegment("__bgate.gif")
+            .addQueryParameter("k", key)
+            .addQueryParameter("r", (System.currentTimeMillis() % 1_000_000L).toString())
+            .build()
+        try {
+            client.newCall(Request.Builder().url(gifUrl).header("Referer", url).build())
+                .execute().use { it.close() }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
 /** Скачивает бинарные данные (например, торрент-файл). */
@@ -117,7 +173,8 @@ suspend fun postForm(
     extraHeaders: Map<String, String> = emptyMap(),
 ): String = withContext(Dispatchers.IO) {
     var lastError: Exception? = null
-    repeat(MAX_ATTEMPTS) { attempt ->
+    var gatePassTried = false
+    repeat(MAX_ATTEMPTS + 1) { attempt ->
         try {
             val body = data.entries.joinToString("&") { (k, v) ->
                 "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}"
@@ -127,10 +184,19 @@ suspend fun postForm(
             extraHeaders.forEach { (k, v) -> builder.header(k, v) }
             client.newCall(builder.build()).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code} для $url")
-                return@withContext response.body?.string() ?: throw IOException("Пустой ответ для $url")
+                val html = response.body?.string() ?: throw IOException("Пустой ответ для $url")
+                if (isGatePage(html) && !gatePassTried) {
+                    gatePassTried = true
+                    if (passSiteGate(client, url, html)) {
+                        lastError = IOException("Проверка сайта пройдена: $url")
+                        return@use
+                    }
+                }
+                if (isGatePage(html)) throw IOException("Страница проверки сайта для $url")
+                return@withContext html
             }
         } catch (e: Exception) {
-            if (attempt == MAX_ATTEMPTS - 1) throw e
+            if (attempt == MAX_ATTEMPTS) throw e
             lastError = e
             delay(700L * (attempt + 1))
         }

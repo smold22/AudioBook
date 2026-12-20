@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,9 +33,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
-import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.config.uiMetrics
+import com.yourapp.audiobook.ui.isGridView
 import com.yourapp.audiobook.ui.isTvMode
 import com.yourapp.audiobook.ui.rememberAppImageLoader
 import com.yourapp.audiobook.ui.tvFocus
@@ -53,12 +54,13 @@ fun LazyListScope.bookItems(
     key: (Book) -> Any = { "${it.sourceId}:${it.id}" },
     action: (@Composable (Book) -> Unit)? = null,
 ) {
-    if (viewMode == SettingsStore.VIEW_GRID || viewMode == SettingsStore.VIEW_GRID3) {
+    if (isGridView(viewMode)) {
         val rows = books.chunked(spanCount)
         rows.forEachIndexed { rowIndex, row ->
             item(key = "grid-row-" + row.joinToString("|") { key(it).toString() }) {
                 BookGridRow(
                     books = row,
+                    spanCount = spanCount,
                     prefetchBooks = books.drop((rowIndex + 1) * spanCount).take(PREFETCH_COUNT),
                     onBookClick = onBookClick,
                     action = action,
@@ -84,6 +86,7 @@ fun LazyListScope.bookItems(
 @Composable
 private fun BookGridRow(
     books: List<Book>,
+    spanCount: Int,
     prefetchBooks: List<Book>,
     onBookClick: (Book) -> Unit,
     action: (@Composable (Book) -> Unit)? = null,
@@ -113,6 +116,11 @@ private fun BookGridRow(
             ) {
                 action?.invoke(book)
             }
+        }
+        // Добиваем неполный последний ряд пустыми ячейками, чтобы книги
+        // сохраняли ширину колонки и не растягивались на весь экран.
+        repeat((spanCount - books.size).coerceAtLeast(0)) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }

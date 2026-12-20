@@ -6,11 +6,13 @@ import com.yourapp.audiobook.source.api.BookDetails
 import com.yourapp.audiobook.source.api.Genre
 import okhttp3.OkHttpClient
 import org.jsoup.Jsoup
+import java.net.URLEncoder
 
 /**
  * Источник «Книги аудио»: https://www.knigiaudio.net
  * Yii2 (клон Baza-Knig). Плейлист и MP3 на CDN redirectto.cc требуют заголовок
- * Referer с этого сайта — треки помечаются меткой ref. Поиск на сайте сломан (500).
+ * Referer с этого сайта — треки помечаются меткой ref. штатный /search отдаёт 500,
+ * поэтому поиск идёт через рабочий параметр ?s=.
  * У домена без www нет A-записи в DNS (не резолвится), поэтому работает только www;
  * старые URL вида https://knigiaudio.net/... переписываются на www.
  */
@@ -28,7 +30,10 @@ class KnigiAudioNetSource(
     override suspend fun home(page: Int): List<Book> =
         parseBooks(getHtml(client, if (page <= 1) baseUrl else "$baseUrl/?page=$page"))
 
-    override suspend fun search(query: String, page: Int): List<Book> = emptyList()
+    override suspend fun search(query: String, page: Int): List<Book> {
+        val suffix = if (page <= 1) "" else "&page=$page"
+        return parseBooks(getHtml(client, "$baseUrl/?s=${URLEncoder.encode(query, "UTF-8")}$suffix"))
+    }
 
     override suspend fun getBookDetails(url: String): BookDetails {
         val target = withWww(url)

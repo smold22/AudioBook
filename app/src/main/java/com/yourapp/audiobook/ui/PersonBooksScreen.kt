@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.SettingsStore
+import com.yourapp.audiobook.ui.components.SourceFilterField
 import com.yourapp.audiobook.ui.components.bookItems
 import androidx.compose.ui.platform.LocalContext
 
@@ -49,26 +53,27 @@ fun PersonBooksScreen(personName: String, mode: String, navController: NavHostCo
     val searchingIn by viewModel.searchingIn.collectAsStateWithLifecycle(initialValue = null)
     val listState = rememberLazyListState()
     val rawViewMode by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV.
-    val viewMode = if (rawViewMode == SettingsStore.VIEW_GRID3 && !isLandscapeOrTv) SettingsStore.VIEW_GRID else rawViewMode
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = null)
-    val isTv = uiMode == SettingsStore.UI_MODE_TV
-    // Compute span count for grid layout based on view mode and TV mode
-    val spanCount = when {
-        viewMode == SettingsStore.VIEW_LIST -> 1
-        viewMode == SettingsStore.VIEW_GRID -> 2
-        viewMode == SettingsStore.VIEW_GRID3 -> if (isTv) 5 else 3
-        else -> 2 // default fallback
+    val viewMode = effectiveViewMode(rawViewMode)
+    val spanCount = viewSpanCount(viewMode)
+
+    val allSources = app.sourceRegistry.sources
+    val hiddenSourceIds by app.settingsStore.hiddenSources.collectAsStateWithLifecycle(initialValue = emptySet())
+    val availableSources = remember(allSources, hiddenSourceIds) {
+        allSources.filter { it.id !in hiddenSourceIds }
+    }
+    // null — выбраны все источники; пустое множество — ни одного.
+    var selectedSources by remember { mutableStateOf<Set<String>?>(null) }
+    val currentSelection = selectedSources
+    val noSourcesSelected = currentSelection != null && currentSelection.isEmpty()
+
+    LaunchedEffect(selectedSources) {
+        viewModel.setSources(selectedSources)
     }
 
-    val shouldLoadMore by remember {
+    val shouldLoadMore by remember(spanCount) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val displayCount = when (viewMode) {
-                SettingsStore.VIEW_GRID3 -> (state.books.size + 2) / 3
-                SettingsStore.VIEW_GRID -> (state.books.size + 1) / 2
-                else -> state.books.size
-            }
+            val displayCount = (state.books.size + spanCount - 1) / spanCount
             displayCount >= 5 && lastVisible >= (displayCount / 4)
         }
     }
@@ -83,59 +88,88 @@ fun PersonBooksScreen(personName: String, mode: String, navController: NavHostCo
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.height(GlassHeaderHeight))
+            SourceFilterField(
+                sources = availableSources,
+                selected = selectedSources,
+                onSelectionChange = { selectedSources = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            )
 
-        if (state.books.isEmpty() && !state.loading && state.error == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(top = GlassHeaderHeight + 4.dp, bottom = GlassBottomClearance),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                bookItems(
-                    books = state.books,
-                    viewMode = viewMode,
-                    spanCount = spanCount,
-                    onBookClick = { book ->
-                        navController.navigate("book/${Uri.encode(app.bookCache.keyOf(book))}")
-                    },
-                )
-                if (state.loading) {
-                    item(key = "searching") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = searchingIn?.let { "Ищу в источнике: $it…" } ?: "Ищу…",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+            if (noSourcesSelected) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Выберите хотя бы один источник для поиска",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else if (state.books.isEmpty() && !state.loading && state.error == null) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (state.endReached) {
+                        Text(
+                            "Ничего не найдено",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        CircularProgressIndicator()
                     }
                 }
-                state.error?.let { message ->
-                    item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(message, color = MaterialTheme.colorScheme.error)
-                            Button(onClick = { viewModel.refresh() }, modifier = Modifier.padding(top = 8.dp)) {
-                                Text("Повторить")
+            } else {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = 4.dp, bottom = GlassBottomClearance),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    bookItems(
+                        books = state.books,
+                        viewMode = viewMode,
+                        spanCount = spanCount,
+                        onBookClick = { book ->
+                            navController.navigate("book/${Uri.encode(app.bookCache.keyOf(book))}")
+                        },
+                    )
+                    if (state.loading) {
+                        item(key = "searching") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = searchingIn?.let { "Ищу в источнике: $it…" } ?: "Ищу…",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    state.error?.let { message ->
+                        item {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(message, color = MaterialTheme.colorScheme.error)
+                                Button(onClick = { viewModel.refresh() }, modifier = Modifier.padding(top = 8.dp)) {
+                                    Text("Повторить")
+                                }
                             }
                         }
                     }
                 }
             }
-        }
         }
         GlassHeader(
             modifier = Modifier.align(Alignment.TopCenter),

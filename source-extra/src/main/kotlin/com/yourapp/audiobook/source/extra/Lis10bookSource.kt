@@ -1,5 +1,6 @@
 package com.yourapp.audiobook.source.extra
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.yourapp.audiobook.source.api.AudioTrack
@@ -8,15 +9,15 @@ import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.source.api.BookDetails
 import com.yourapp.audiobook.source.api.Genre
 import okhttp3.OkHttpClient
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
  * Источник «Лис10бук»: https://lis10book.com
- * Сайт переписан с WordPress на Next.js: каталог рендерится из HTML-карточек .mcard,
- * плейлисты отдаёт внутренний API /api/p/{slug}, поиск — /api/search.
+ *
+ * Сайт закрыл HTML-страницы проверкой Cloudflare Turnstile, но его внутренний API
+ * остаётся доступным: /api/books (каталог и жанры), /api/search, /api/books/{slug}
+ * (метаданные) и /api/p/{slug} (ссылки на аудио). Используем API напрямую.
  */
 class Lis10bookSource(
     private val client: OkHttpClient = buildClient(),
@@ -27,175 +28,184 @@ class Lis10bookSource(
     override val baseUrl = "https://lis10book.com"
 
     override fun urlForId(bookId: String): String =
-        if (bookId.startsWith("http")) bookId else baseUrl + bookId
+        if (bookId.startsWith("http")) bookId else bookUrl(slugFrom(bookId))
 
     override suspend fun home(page: Int): List<Book> =
-        parseBooks(getHtml(client, if (page <= 1) "$baseUrl/audio/" else "$baseUrl/audio?audio=full&page=$page"))
+        parseBookList(api("/api/books?page=${page.coerceAtLeast(1)}"))
+
+    override suspend fun newBooks(page: Int): List<Book> = home(page)
+
+    override fun supportsNew(): Boolean = true
 
     override suspend fun search(query: String, page: Int): List<Book> = try {
-        parseSearch(getHtml(client, "$baseUrl/api/search?q=${URLEncoder.encode(query, "UTF-8")}&page=$page"))
+        parseBookList(api("/api/search?q=${encode(query)}&page=${page.coerceAtLeast(1)}"))
     } catch (_: Exception) {
         emptyList()
     }
 
     override suspend fun getBookDetails(url: String): BookDetails {
-        val html = getHtml(client, url)
-        val doc = Jsoup.parse(html, url)
-        val title = doc.selectFirst("h1.btitle")?.text()?.trim().orEmpty()
-        val meta = jsonLd(doc)
-        val author = meta?.nestedText("author", "name") ?: bmetaValue(doc, "Автор")
-        val reader = meta?.nestedText("readBy", "name") ?: bmetaValue(doc, "Читает")
-        val genre = doc.select(".ochip").eachText().joinToString(", ").toNullIfBlank()
-        val duration = bmetaValue(doc, "Длительность") ?: meta?.string("duration")
-        val cover = doc.selectFirst(".bcov__img[src]")?.attr("src")?.absUrl(baseUrl)
-            ?: meta?.string("image")
-        val description = (doc.selectFirst(".book-desc__body")?.text()
-            ?: meta?.string("description")?.replace(Regex("<[^>]+>"), " "))
-            .toNullIfBlank()
-        val seriesRow = doc.select(".bmeta__row").firstOrNull {
-            (it.selectFirst(".bmeta__k")?.text() ?: "").startsWith("Серия")
-        }
-        val seriesLink = seriesRow?.selectFirst(".bmeta__v a[href*=/serie/]")
-        val seriesTitle = seriesLink?.text().toNullIfBlank()
-        val seriesUrl = seriesLink?.absUrl("href").toNullIfBlank()
-        val seriesIndex = seriesRow?.selectFirst(".bmeta__v")?.text()?.substringAfter("#", "")?.trim()
-            ?.filter(Char::isDigit)?.toIntOrNull()?.takeIf { it > 0 }
-
+        val slug = slugFrom(url)
+        val obj = api("/api/books/${encode(slug)}")
+        val title = obj?.string("title") ?: slug
+        val seriesSlug = obj?.seriesValue("slug")
         val book = Book(
             sourceId = id,
             id = url,
             title = title,
             url = url,
-            coverUrl = cover.toNullIfBlank(),
-            author = author,
-            reader = reader,
-            durationText = duration,
-            genre = genre,
-            seriesTitle = seriesTitle,
-            seriesIndex = seriesIndex,
-            seriesUrl = seriesUrl,
+            coverUrl = obj?.coverUrl(),
+            author = obj?.string("authorName") ?: obj?.names("authors"),
+            reader = obj?.string("narratorName") ?: obj?.names("narrators"),
+            durationText = obj?.int("totalDurationSec")?.let(::durationText),
+            genre = obj?.names("genres"),
+            seriesTitle = obj?.seriesValue("name"),
+            seriesIndex = obj?.int("seriesOrder"),
+            seriesUrl = seriesSlug?.let { "$baseUrl/api/books?series=$it" },
         )
         return BookDetails(
             book = book,
-            description = description,
-            tracks = fetchTracks(url, title),
+            description = obj?.string("description")
+                ?.replace(Regex("<[^>]+>"), " ")
+                ?.replace(Regex("\\s+"), " ")
+                ?.trim()
+                .toNullIfBlank(),
+            tracks = fetchTracks(slug, title),
         )
     }
 
     override suspend fun books(url: String, page: Int): List<Book> {
-        val target = if (page <= 1) url else paginatedUrl(url, page)
-        return parseBooks(getHtml(client, target))
+        val target = when {
+            url.contains("/api/books?") -> withPage(url, page)
+            url.contains("/api/genres/") -> withPage(url, page)
+            else -> "/api/books?page=${page.coerceAtLeast(1)}"
+        }
+        return parseBookList(api(target))
     }
 
-    override suspend fun seriesBooks(seriesUrl: String, page: Int): List<Book> {
-        val target = if (page <= 1) seriesUrl else "${seriesUrl.trimEnd('/')}?page=$page"
-        return parseBooks(getHtml(client, target))
-    }
+    override suspend fun seriesBooks(seriesUrl: String, page: Int): List<Book> =
+        parseBookList(api(withPage(seriesUrl, page)))
 
     override suspend fun genres(): List<Genre> {
-        val doc = Jsoup.parse(getHtml(client, "$baseUrl/genres/"), baseUrl)
-        return doc.select("a[href*=/genres/]").mapNotNull { link ->
-            val href = link.absUrl("href")
-            if (!href.startsWith("$baseUrl/genres/")) return@mapNotNull null
-            val name = link.text().trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            Genre(name = name, url = href)
+        val array = apiArray("/api/genres") ?: return emptyList()
+        return array.mapNotNull { element ->
+            val obj = element.asObjectOrNull() ?: return@mapNotNull null
+            val name = obj.string("name") ?: return@mapNotNull null
+            val slug = obj.string("slug") ?: return@mapNotNull null
+            Genre(
+                name = name,
+                url = "$baseUrl/api/books?genre=$slug",
+                bookCount = (obj.get("count")?.asObjectOrNull()?.int("books")
+                    ?: obj.get("_count")?.asObjectOrNull()?.int("books"))?.toLong(),
+            )
         }.distinctBy { it.url }
     }
 
     override suspend fun genreBookCount(url: String): Long? {
-        val doc = Jsoup.parse(getHtml(client, url), url)
-        val countText = doc.selectFirst(".loadmore__count")?.text() ?: return null
-        return Regex("""из\s+([\d\s]+)""", RegexOption.IGNORE_CASE).find(countText)
-            ?.groupValues?.get(1)?.replace(" ", "")?.toLongOrNull()
-    }
-
-    private fun parseBooks(html: String): List<Book> =
-        Jsoup.parse(html, baseUrl).select("a.mcard").mapNotNull { mcard(it) }
-
-    private fun mcard(card: Element): Book? {
-        val href = card.absUrl("href")
-        if (!href.startsWith("$baseUrl/audio/")) return null
-        val title = card.selectFirst(".mcard-t")?.text()?.trim() ?: return null
-        if (title.isBlank()) return null
-        val cover = card.selectFirst(".mcov img[src]")?.attr("src")?.absUrl(baseUrl).toNullIfBlank()
-        val author = card.selectFirst(".mcard-a")?.text()?.trim().toNullIfBlank()
-        return Book(
-            sourceId = id,
-            id = href,
-            title = title,
-            url = href,
-            coverUrl = cover,
-            author = author,
-        )
-    }
-
-    private fun parseSearch(json: String): List<Book> = try {
-        val root = JsonParser.parseString(json).asJsonObject
-        val items = root.getAsJsonArray("items") ?: return emptyList()
-        items.mapNotNull { el ->
-            if (!el.isJsonObject) return@mapNotNull null
-            val obj = el.asJsonObject
-            val slug = obj.string("slug") ?: return@mapNotNull null
-            val title = obj.string("title") ?: return@mapNotNull null
-            val coverPath = obj.string("coverPath")
-            Book(
-                sourceId = id,
-                id = "$baseUrl/audio/$slug/",
-                title = title,
-                url = "$baseUrl/audio/$slug/",
-                coverUrl = coverPath?.let { "$baseUrl/wp-content/uploads/$it" }.toNullIfBlank(),
-                author = obj.string("authorName"),
-            )
+        val encodedSlug = Regex("""[?&]genre=([^&]+)""").find(url)?.groupValues?.get(1)
+            ?: return null
+        val slug = try {
+            URLDecoder.decode(encodedSlug, "UTF-8")
+        } catch (_: Exception) {
+            encodedSlug
         }
-    } catch (_: Exception) {
-        emptyList()
+        val obj = api("/api/genres/${encode(slug)}") ?: return null
+        return obj.get("books")?.asObjectOrNull()?.int("total")?.toLong()
     }
 
-    private fun paginatedUrl(url: String, page: Int): String {
-        val base = url.trimEnd('/')
-        val audioFull = base.endsWith("/genres") || base.endsWith("/audio") || base.contains("/genres/")
-        return if (audioFull) "$base?audio=full&page=$page" else "$base?page=$page"
-    }
-
-    private fun bmetaValue(doc: Document, label: String): String? =
-        doc.select(".bmeta__row").firstOrNull { (it.selectFirst(".bmeta__k")?.text() ?: "").startsWith(label) }
-            ?.selectFirst(".bmeta__v")?.text()?.trim().toNullIfBlank()
-
-    private fun jsonLd(doc: Document): JsonObject? = try {
-        doc.select("script[type='application/ld+json']").asSequence()
-            .map { it.data() }
-            .firstOrNull { it.contains("\"Audiobook\"") }
-            ?.let { JsonParser.parseString(it).asJsonObject }
+    private suspend fun api(pathOrUrl: String): JsonObject? = try {
+        val url = if (pathOrUrl.startsWith("http")) pathOrUrl else baseUrl + pathOrUrl
+        val json = JsonParser.parseString(getHtml(client, url))
+        if (json.isJsonObject) json.asJsonObject else null
     } catch (_: Exception) {
         null
     }
+
+    private suspend fun apiArray(pathOrUrl: String): com.google.gson.JsonArray? = try {
+        val url = if (pathOrUrl.startsWith("http")) pathOrUrl else baseUrl + pathOrUrl
+        val json = JsonParser.parseString(getHtml(client, url))
+        if (json.isJsonArray) json.asJsonArray else null
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun parseBookList(root: JsonObject?): List<Book> {
+        val items = root?.getAsJsonArray("items") ?: return emptyList()
+        return items.mapNotNull { it.asObjectOrNull()?.let(::bookFromItem) }
+    }
+
+    private fun bookFromItem(obj: JsonObject): Book? {
+        val slug = obj.string("slug") ?: return null
+        val title = obj.string("title") ?: return null
+        val url = bookUrl(slug)
+        return Book(
+            sourceId = id,
+            id = url,
+            title = title,
+            url = url,
+            coverUrl = obj.coverUrl(),
+            author = obj.string("authorName") ?: obj.names("authors"),
+            reader = obj.string("narratorName") ?: obj.names("narrators"),
+            durationText = obj.int("totalDurationSec")?.let(::durationText),
+        )
+    }
+
+    private suspend fun fetchTracks(slug: String, bookName: String): List<AudioTrack> {
+        val obj = api("/api/p/${encode(slug)}") ?: return emptyList()
+        val chapters = obj.getAsJsonArray("chapters") ?: return emptyList()
+        return chapters.mapNotNull { element ->
+            val chapter = element.asObjectOrNull() ?: return@mapNotNull null
+            val src = chapter.string("src") ?: return@mapNotNull null
+            AudioTrack(
+                title = chapter.string("title") ?: bookName,
+                url = src,
+                durationSeconds = chapter.int("durationSec"),
+            )
+        }
+    }
+
+    private fun bookUrl(slug: String): String = "$baseUrl/audio/$slug/"
+
+    private fun slugFrom(url: String): String =
+        url.trimEnd('/').substringBefore('?').substringAfterLast('/')
+
+    private fun withPage(url: String, page: Int): String {
+        val value = page.coerceAtLeast(1)
+        return when {
+            url.contains("page=") -> url.replace(Regex("""page=\d+"""), "page=$value")
+            url.contains('?') -> "$url&page=$value"
+            else -> "$url?page=$value"
+        }
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    private fun durationText(seconds: Int): String? {
+        if (seconds <= 0) return null
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        return if (hours > 0) "$hours ч $minutes мин" else "$minutes мин"
+    }
+
+    private fun JsonObject.coverUrl(): String? =
+        string("coverPath")?.let { "$baseUrl/wp-content/uploads/$it" }.toNullIfBlank()
+
+    private fun JsonObject.names(key: String): String? =
+        getAsJsonArray(key)?.mapNotNull { it.asObjectOrNull()?.string("name") }
+            ?.joinToString(", ")
+            .toNullIfBlank()
+
+    private fun JsonObject.seriesValue(key: String): String? =
+        getAsJsonArray("series")?.firstOrNull()?.asObjectOrNull()?.string(key)
 
     private fun JsonObject.string(key: String): String? =
         get(key)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
 
-    private fun JsonObject.nestedText(objKey: String, field: String): String? = try {
-        getAsJsonObject(objKey)?.get(field)?.takeIf { it.isJsonPrimitive }?.asString
+    private fun JsonObject.int(key: String): Int? = try {
+        get(key)?.takeIf { it.isJsonPrimitive }?.asInt
     } catch (_: Exception) {
         null
     }
 
-    private suspend fun fetchTracks(bookUrl: String, bookName: String): List<AudioTrack> {
-        val slug = bookUrl.trimEnd('/').substringAfterLast('/')
-        if (slug.isBlank()) return emptyList()
-        return try {
-            val body = getHtml(client, "$baseUrl/api/p/$slug")
-            val obj = JsonParser.parseString(body).asJsonObject
-            val chapters = obj.getAsJsonArray("chapters") ?: return emptyList()
-            chapters.mapNotNull { el ->
-                if (!el.isJsonObject) return@mapNotNull null
-                val chapter = el.asJsonObject
-                val src = chapter.string("src") ?: return@mapNotNull null
-                val title = chapter.string("title") ?: bookName
-                val duration = chapter.get("durationSec")?.takeIf { it.isJsonPrimitive && it.asLong > 0 }?.asInt
-                AudioTrack(title = title, url = src, durationSeconds = duration)
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
+    private fun JsonElement?.asObjectOrNull(): JsonObject? =
+        this?.takeIf { it.isJsonObject }?.asJsonObject
 }

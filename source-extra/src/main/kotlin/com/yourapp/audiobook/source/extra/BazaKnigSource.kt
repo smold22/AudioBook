@@ -28,7 +28,8 @@ class BazaKnigSource(
     override suspend fun search(query: String, page: Int): List<Book> {
         val html = postForm(
             client = client,
-            url = "$baseUrl/index.php?do=search",
+            // Форма поиска на сайте отправляет POST на корень; /index.php?do=search даёт 405.
+            url = "$baseUrl/",
             data = mapOf(
                 "do" to "search",
                 "subaction" to "search",

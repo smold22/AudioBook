@@ -110,6 +110,9 @@ private val viewOptions = listOf(
     SettingsStore.VIEW_LIST to "Список",
     SettingsStore.VIEW_GRID to "Сетка в 2 столбца",
     SettingsStore.VIEW_GRID3 to "Сетка в 3 столбца",
+    SettingsStore.VIEW_GRID4 to "Сетка в 4 столбца",
+    SettingsStore.VIEW_GRID5 to "Сетка в 5 столбцов",
+    SettingsStore.VIEW_GRID6 to "Сетка в 6 столбцов",
 )
 
 private val fontOptions = listOf(
@@ -157,10 +160,11 @@ fun SettingsScreen(navController: NavHostController) {
     val resumeOnLaunch by app.settingsStore.resumeOnLaunch.collectAsStateWithLifecycle(initialValue = false)
     val openPlayerOnLaunch by app.settingsStore.openPlayerOnLaunch.collectAsStateWithLifecycle(initialValue = false)
     val viewModeRaw by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV;
-    // в портретном режиме такая настройка отображается как обычная сетка.
+    // Сетки в 3+ столбцов доступны на планшетах, в горизонтальном режиме и на
+    // Android TV; на узком портретном экране они показываются как сетка в 2 столбца.
     val wideView = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE || isTvMode
-    val viewMode = if (viewModeRaw == SettingsStore.VIEW_GRID3 && !wideView) SettingsStore.VIEW_GRID else viewModeRaw
+    val tablet = isTablet
+    val viewMode = effectiveViewMode(viewModeRaw)
     val homeGenres by app.settingsStore.homeGenres.collectAsStateWithLifecycle(initialValue = emptyList())
     val fontMode by app.settingsStore.fontScale.collectAsStateWithLifecycle(initialValue = SettingsStore.FONT_MEDIUM)
     val wordClippingLevel by app.settingsStore.preventWordClipping.collectAsStateWithLifecycle(
@@ -735,7 +739,7 @@ fun SettingsScreen(navController: NavHostController) {
                 Column {
                     val options = when {
                         isTvMode -> viewOptions
-                            .filterNot { it.first == SettingsStore.VIEW_GRID }
+                            .filter { it.first == SettingsStore.VIEW_LIST || it.first == SettingsStore.VIEW_GRID3 }
                             .map {
                                 if (it.first == SettingsStore.VIEW_GRID3) {
                                     it.copy(second = "Столбцы")
@@ -743,8 +747,15 @@ fun SettingsScreen(navController: NavHostController) {
                                     it
                                 }
                             }
-                        wideView -> viewOptions
-                        else -> viewOptions.filterNot { it.first == SettingsStore.VIEW_GRID3 }
+                        tablet -> viewOptions
+                        wideView -> viewOptions.filter {
+                            it.first == SettingsStore.VIEW_LIST ||
+                                it.first == SettingsStore.VIEW_GRID ||
+                                it.first == SettingsStore.VIEW_GRID3
+                        }
+                        else -> viewOptions.filter {
+                            it.first == SettingsStore.VIEW_LIST || it.first == SettingsStore.VIEW_GRID
+                        }
                     }
                     options.forEach { (mode, label) ->
                         Row(

@@ -55,29 +55,23 @@ fun HomeScreen(navController: NavHostController) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selectedSourceId by app.settingsStore.selectedSourceId.collectAsStateWithLifecycle(initialValue = null)
     var effectiveSourceId by remember { mutableStateOf<String?>(null) }
-    val uiMode by app.settingsStore.uiMode.collectAsStateWithLifecycle(initialValue = null)
-    val isTv = uiMode == SettingsStore.UI_MODE_TV
     LaunchedEffect(selectedSourceId) {
         effectiveSourceId = app.activeSource()?.id
     }
     val homeGenres by app.settingsStore.homeGenres.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeHomeGenres by viewModel.activeHomeGenres.collectAsStateWithLifecycle()
     val rawViewMode by app.settingsStore.viewMode.collectAsStateWithLifecycle(initialValue = SettingsStore.VIEW_LIST)
-    // Сетка в 3 столбца доступна только в горизонтальном режиме и на Android TV.
-    val viewMode = if (rawViewMode == SettingsStore.VIEW_GRID3 && !isLandscapeOrTv) SettingsStore.VIEW_GRID else rawViewMode
+    val viewMode = effectiveViewMode(rawViewMode)
+    val spanCount = viewSpanCount(viewMode)
     val listState = rememberLazyListState()
 
     val newBooks by viewModel.newBooks.collectAsStateWithLifecycle()
     val tvMode = isTvMode
 
-    val shouldLoadMore by remember {
+    val shouldLoadMore by remember(spanCount) {
         derivedStateOf {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            val displayCount = when (viewMode) {
-                SettingsStore.VIEW_GRID3 -> (state.books.size + 2) / 3
-                SettingsStore.VIEW_GRID -> (state.books.size + 1) / 2
-                else -> state.books.size
-            }
+            val displayCount = (state.books.size + spanCount - 1) / spanCount
             displayCount >= 5 && lastVisible >= (displayCount / 4)
         }
     }
@@ -95,14 +89,6 @@ fun HomeScreen(navController: NavHostController) {
     }
     LaunchedEffect(shouldLoadMore, state.books.size, state.loading) {
         if (shouldLoadMore) viewModel.loadMore()
-    }
-
-    // Compute span count for grid layout based on view mode and TV mode
-    val spanCount = when {
-        viewMode == SettingsStore.VIEW_LIST -> 1
-        viewMode == SettingsStore.VIEW_GRID -> 2
-        viewMode == SettingsStore.VIEW_GRID3 -> if (isTv) 5 else 3
-        else -> 2 // default fallback
     }
 
     val openBook: (Book) -> Unit = { book ->
