@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import com.yourapp.audiobook.source.api.Book
+import com.yourapp.audiobook.source.api.PreviewEvidence
 import com.yourapp.audiobook.ui.config.uiMetrics
 import com.yourapp.audiobook.ui.isGridView
 import com.yourapp.audiobook.ui.isTvMode
@@ -191,6 +192,7 @@ private fun BookGridItem(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        PreviewMark(book)
         book.author?.let {
             Text(
                 text = it,

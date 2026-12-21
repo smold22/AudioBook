@@ -31,7 +31,6 @@ class NewBooksCheckTest {
             TAudioknigiMp3Source(),
             AudioknigiFunSource(),
             AudioknigiOnlainSource(),
-            AuthorTodaySource(),
         )
         val sem = Semaphore(4)
         val results = coroutineScope {

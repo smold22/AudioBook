@@ -14,6 +14,8 @@ private val Context.progressDataStore by preferencesDataStore(name = "progress")
 data class TrackPosition(
     val trackIndex: Int,
     val positionMs: Long,
+    /** Стабильный идентификатор главы (обычно URL), если он известен. */
+    val trackId: String? = null,
 )
 
 class ProgressStore(context: Context) {
@@ -25,10 +27,10 @@ class ProgressStore(context: Context) {
     /** Поток сигналов об изменении данных (для автосинхронизации). */
     val changes: Flow<Unit> = changeSignal.asSharedFlow()
 
-    suspend fun save(bookId: String, trackIndex: Int, positionMs: Long) {
+    suspend fun save(bookId: String, trackIndex: Int, positionMs: Long, trackId: String? = null) {
         appContext.progressDataStore.edit { prefs ->
             prefs[stringPreferencesKey("book:$bookId")] =
-                "$trackIndex;$positionMs;${System.currentTimeMillis()}"
+                "$trackIndex;$positionMs;${System.currentTimeMillis()};${trackId.orEmpty()}"
         }
         changeSignal.emit(Unit)
     }
@@ -40,7 +42,7 @@ class ProgressStore(context: Context) {
         if (parts.size < 2) return null
         val track = parts[0].toIntOrNull() ?: return null
         val position = parts[1].toLongOrNull() ?: return null
-        return TrackPosition(track, position)
+        return TrackPosition(track, position, parts.getOrNull(3)?.takeIf { it.isNotBlank() })
     }
 
     suspend fun clear() {

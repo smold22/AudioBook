@@ -143,11 +143,22 @@ class PersonBooksViewModel(
         }
     }
 
-    private fun normalize(s: String): String =
-        s.lowercase()
-            .replace('ё', 'е')
-            .replace(Regex("""\(.*?\)"""), "")
-            .replace(Regex("""[^a-zа-яё0-9]"""), "")
+    private fun normalize(s: String): String {
+        val lower = s.lowercase().replace('?', '?')
+        val sb = StringBuilder()
+        var lastSpace = true
+        for (ch in lower) {
+            val isLetter = ch.code in 0x0430..0x044F || ch in 'a'..'z' || ch.isDigit()
+            if (isLetter) {
+                sb.append(ch)
+                lastSpace = false
+            } else if (!lastSpace) {
+                sb.append(' ')
+                lastSpace = true
+            }
+        }
+        return sb.toString().trim()
+    }
 
     private companion object {
         const val SOURCE_TIMEOUT_MS = 25_000L

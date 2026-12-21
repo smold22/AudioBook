@@ -538,7 +538,11 @@ private fun NavGraphBuilder.appRoutes(navController: NavHostController, canDownl
         WatchlistScreen(navController)
     }
     composable("library") {
-        LibraryScreen(navController)
+        if (isTvMode) {
+            LaunchedEffect(Unit) { navController.popBackStack() }
+        } else {
+            LibraryScreen(navController)
+        }
     }
     composable(
         route = "genre/{url}?name={name}",

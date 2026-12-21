@@ -51,10 +51,19 @@ class SearchViewModel(app: Application) : BookListViewModel(app) {
         return results.filter(::matchesQuery)
     }
 
-    /** Оставляет только книги, релевантные запросу: все слова запроса встречаются в названии или авторе. */
+    /**
+     * Фильтр по запросу.
+     *
+     * В обычном режиме (все поля включены, не точный поиск) доверяем результатам источника:
+     * источник мог найти книгу по описанию/тегам/другому формату имени автора.
+     * Фильтрация применяется только для точного поиска или когда пользователь
+     * ограничил поля (название/автор/чтец).
+     */
     private fun matchesQuery(book: Book): Boolean {
         if (query.isBlank()) return true
         if (exactSearch) return matchesExact(book)
+        val allFields = searchByTitle && searchByAuthor && searchByReader
+        if (allFields) return true
         val words = query.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
         if (words.isEmpty()) return true
         val haystack = bookHaystack(book)

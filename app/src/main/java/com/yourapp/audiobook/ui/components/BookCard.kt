@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.source.api.Book
+import com.yourapp.audiobook.source.api.isPreviewCard
 import com.yourapp.audiobook.ui.config.uiMetrics
 import com.yourapp.audiobook.ui.isTvMode
 import com.yourapp.audiobook.ui.rememberAppImageLoader
@@ -94,6 +95,7 @@ fun BookCard(book: Book, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            PreviewMark(book)
             Text(
                 text = book.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -144,4 +146,17 @@ fun BookCard(book: Book, onClick: () -> Unit) {
     if (!tvMode) {
         BookContextMenu(contextBook) { contextBook = null }
     }
+}
+
+/** Метка демо отображается, даже если фильтр выключен. */
+@Composable
+fun PreviewMark(book: Book) {
+    if (!book.isPreviewCard()) return
+    Text(
+        text = "Ознакомительный фрагмент",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.error,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

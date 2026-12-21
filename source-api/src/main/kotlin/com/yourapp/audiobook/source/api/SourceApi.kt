@@ -13,12 +13,16 @@ data class Book(
     val seriesTitle: String? = null,
     val seriesIndex: Int? = null,
     val seriesUrl: String? = null,
+    /** Признаки демо/фрагмента; по умолчанию неизвестно. */
+    val previewEvidence: PreviewEvidence? = null,
 )
 
 data class AudioTrack(
     val title: String,
     val url: String,
     val durationSeconds: Int? = null,
+    /** true — демо, false — полная глава, null — неизвестно. */
+    val isPreview: Boolean? = null,
 )
 
 data class BookDetails(

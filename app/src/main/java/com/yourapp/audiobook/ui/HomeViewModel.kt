@@ -3,6 +3,8 @@ package com.yourapp.audiobook.ui
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.yourapp.audiobook.data.HomeGenre
+import com.yourapp.audiobook.data.filterPreviews
+import kotlinx.coroutines.flow.first
 import com.yourapp.audiobook.source.api.Book
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -50,7 +52,11 @@ class HomeViewModel(app: Application) : BookListViewModel(app) {
 
     private fun refreshNewBooks() {
         viewModelScope.launch {
-            _newBooks.value = appContext.newBooksAll(1).distinctBy { "${it.sourceId}:${it.id}" }
+            val hidePreviews = appContext.settingsStore.hidePreviews.first()
+            _newBooks.value = filterPreviews(
+                appContext.newBooksAll(1).distinctBy { "${it.sourceId}:${it.id}" },
+                hidePreviews,
+            )
         }
     }
 }

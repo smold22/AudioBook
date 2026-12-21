@@ -39,6 +39,7 @@ class SettingsStore(context: Context) {
     private val viewModeKey = stringPreferencesKey("view_mode")
     private val fontScaleKey = stringPreferencesKey("font_scale")
     private val hideFemaleAuthorsKey = booleanPreferencesKey("hide_female_authors")
+    private val hidePreviewsKey = booleanPreferencesKey("hide_previews")
     private val closeOnBackLongPressKey = booleanPreferencesKey("close_on_back_long_press")
     private val hiddenSourcesKey = stringSetPreferencesKey("hidden_sources")
     private val homeGenresKey = stringPreferencesKey("home_genres")
@@ -82,6 +83,9 @@ class SettingsStore(context: Context) {
 
     val hideFemaleAuthors: Flow<Boolean> =
         appContext.settingsDataStore.data.map { it[hideFemaleAuthorsKey] ?: false }
+
+    val hidePreviews: Flow<Boolean> =
+        appContext.settingsDataStore.data.map { it[hidePreviewsKey] ?: false }
 
     val closeOnBackLongPress: Flow<Boolean> =
         appContext.settingsDataStore.data.map { it[closeOnBackLongPressKey] ?: false }
@@ -242,6 +246,13 @@ class SettingsStore(context: Context) {
     suspend fun setHideFemaleAuthors(enabled: Boolean) {
         appContext.settingsDataStore.edit { prefs ->
             prefs[hideFemaleAuthorsKey] = enabled
+        }
+        changeSignal.emit(Unit)
+    }
+
+    suspend fun setHidePreviews(enabled: Boolean) {
+        appContext.settingsDataStore.edit { prefs ->
+            prefs[hidePreviewsKey] = enabled
         }
         changeSignal.emit(Unit)
     }
@@ -450,8 +461,9 @@ class SettingsStore(context: Context) {
                     return@forEach
                 }
                 when (name) {
-                    resumeOnLaunchKey.name, openPlayerOnLaunchKey.name, hideFemaleAuthorsKey.name, closeOnBackLongPressKey.name,
-                    playerShowCoverKey.name, playerShowTrackTitleKey.name, playerShowRemainingKey.name ->
+                    resumeOnLaunchKey.name, openPlayerOnLaunchKey.name, hideFemaleAuthorsKey.name, hidePreviewsKey.name,
+                    closeOnBackLongPressKey.name, playerShowCoverKey.name, playerShowTrackTitleKey.name,
+                    playerShowRemainingKey.name ->
                         prefs[booleanPreferencesKey(name)] = value.toBooleanStrictOrNull() ?: false
                     // Иначе число ляжет в строковый ключ, и при чтении
                     // DataStore посчитает типы несовместимыми.

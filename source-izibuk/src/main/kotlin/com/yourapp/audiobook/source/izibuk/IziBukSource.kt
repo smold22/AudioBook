@@ -146,7 +146,7 @@ class IziBukSource(
             val doc = Jsoup.parse(html, baseUrl)
             val fallbackGenre = pageGenre(doc)
             return doc.select("._ccb9b7").mapNotNull { item ->
-                if (item.selectFirst("._09ddb7") != null) return@mapNotNull null
+                val previewMark = item.selectFirst("._09ddb7") != null
                 val link = item.select("a[href^=/art]").firstOrNull() ?: return@mapNotNull null
                 val href = link.absUrl("href")
                 val id = Regex("""/art(\d+)""").find(href)?.groupValues?.get(1) ?: return@mapNotNull null
@@ -168,6 +168,9 @@ class IziBukSource(
                     seriesTitle = seriesLink?.text().toNullIfBlank(),
                     seriesIndex = item.attr("data-serie-index").toIntOrNull()?.takeIf { it > 0 },
                     seriesUrl = seriesLink?.absUrl("href").toNullIfBlank(),
+                    previewEvidence = if (previewMark) {
+                        com.yourapp.audiobook.source.api.PreviewEvidence(sourceMarkedPreview = true)
+                    } else null,
                 )
             }
         }
@@ -176,7 +179,7 @@ class IziBukSource(
             val doc = Jsoup.parse(html, baseUrl)
             val fallbackGenre = pageGenre(doc)
             return doc.select("._ccb9b7").mapNotNull { item ->
-                if (item.selectFirst("._09ddb7") != null) return@mapNotNull null
+                val previewMark = item.selectFirst("._09ddb7") != null
                 val link = item.select("a[href^=/art]").firstOrNull() ?: return@mapNotNull null
                 val href = link.absUrl("href")
                 val id = Regex("""/art(\d+)""").find(href)?.groupValues?.get(1) ?: return@mapNotNull null
@@ -198,6 +201,9 @@ class IziBukSource(
                     seriesTitle = seriesLink?.text().toNullIfBlank(),
                     seriesIndex = item.attr("data-serie-index").toIntOrNull()?.takeIf { it > 0 },
                     seriesUrl = seriesLink?.absUrl("href").toNullIfBlank(),
+                    previewEvidence = if (previewMark) {
+                        com.yourapp.audiobook.source.api.PreviewEvidence(sourceMarkedPreview = true)
+                    } else null,
                 )
             }
         }

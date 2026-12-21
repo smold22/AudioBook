@@ -171,6 +171,7 @@ fun SettingsScreen(navController: NavHostController) {
         initialValue = SettingsStore.WORD_CLIPPING_OFF,
     )
     val hideFemaleAuthors by app.settingsStore.hideFemaleAuthors.collectAsStateWithLifecycle(initialValue = false)
+    val hidePreviews by app.settingsStore.hidePreviews.collectAsStateWithLifecycle(initialValue = false)
     val closeOnBackLongPress by app.settingsStore.closeOnBackLongPress.collectAsStateWithLifecycle(initialValue = false)
     val versionName = remember {
         runCatching {
@@ -500,6 +501,15 @@ fun SettingsScreen(navController: NavHostController) {
             scope.launch { app.settingsStore.setHideFemaleAuthors(!hideFemaleAuthors) }
         },
         trailing = { SettingsToggleIndicator(hideFemaleAuthors, isTvMode, settingsColors) },
+    )
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.FilterAltOff,
+        title = "Скрывать демо-фрагменты",
+        summary = "Книги, помеченные источником как фрагмент, и книги только с демозаписями",
+        onClick = {
+            scope.launch { app.settingsStore.setHidePreviews(!hidePreviews) }
+        },
+        trailing = { SettingsToggleIndicator(hidePreviews, isTvMode, settingsColors) },
     )
 
     val updateTrailing: (@Composable () -> Unit)? = when (val s = updateStatus) {

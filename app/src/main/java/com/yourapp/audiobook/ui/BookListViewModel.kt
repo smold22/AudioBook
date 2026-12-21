@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.IgnoreSection
+import com.yourapp.audiobook.data.filterPreviews
 import com.yourapp.audiobook.source.api.Book
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +34,7 @@ abstract class BookListViewModel(app: Application) : AndroidViewModel(app) {
     private var generation = 0L
     private var lastSourceId: String? = null
     private var hideFemaleAuthors = false
+    private var hidePreviews = false
     private var deadKeys: Set<String> = emptySet()
 
     init {
@@ -40,6 +42,14 @@ abstract class BookListViewModel(app: Application) : AndroidViewModel(app) {
             appContext.settingsStore.hideFemaleAuthors.collect { enabled ->
                 if (enabled != hideFemaleAuthors) {
                     hideFemaleAuthors = enabled
+                    refresh()
+                }
+            }
+        }
+        viewModelScope.launch {
+            appContext.settingsStore.hidePreviews.collect { enabled ->
+                if (enabled != hidePreviews) {
+                    hidePreviews = enabled
                     refresh()
                 }
             }
@@ -162,6 +172,7 @@ abstract class BookListViewModel(app: Application) : AndroidViewModel(app) {
                 author != null && AuthorGender.isFemaleAuthor(author)
             }
         }
+        filtered = filterPreviews(filtered, hidePreviews)
         return filtered
     }
 

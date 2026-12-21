@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.yourapp.audiobook.R
 import com.yourapp.audiobook.source.api.Book
+import com.yourapp.audiobook.ui.isTablet
 
 private val CreamText = Color(0xFFFFF8E1)
 
@@ -138,6 +140,8 @@ private fun ShelfRow(
 ) {
     val bookHeight = 160.dp
     val shelfHeight = 40.dp
+    // На планшете полку опускаем чуть ниже, на телефоне оставляем исходную высоту.
+    val shelfOffset = if (isTablet) 12.dp else 0.dp
     // Отступ снизу, чтобы книга стояла на доске полки, не «утопая» в ней
     val shelfContactPadding = 29.dp
     val rowBoxHeight = bookHeight + shelfContactPadding
@@ -157,7 +161,8 @@ private fun ShelfRow(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(shelfHeight),
+                    .height(shelfHeight)
+                    .offset(y = shelfOffset),
             )
 
             Row(

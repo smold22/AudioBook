@@ -103,7 +103,7 @@ class AknigaComSource(
     private fun parseBooks(html: String): List<Book> {
         val doc = Jsoup.parse(html, baseUrl)
         return doc.select("article.abook-item").mapNotNull { item ->
-            if (item.selectFirst(".abook-title span")?.text()?.contains("фрагмент") == true) return@mapNotNull null
+            val previewMark = item.selectFirst(".abook-title span")?.text()?.contains("фрагмент", ignoreCase = true) == true
             val link = item.selectFirst(".abook-title a[href]") ?: return@mapNotNull null
             val href = link.absUrl("href").ifBlank { return@mapNotNull null }
             val rawTitle = link.text().trim()
@@ -127,6 +127,9 @@ class AknigaComSource(
                 reader = reader,
                 durationText = duration,
                 genre = genre,
+                previewEvidence = if (previewMark) {
+                    com.yourapp.audiobook.source.api.PreviewEvidence(sourceMarkedPreview = true)
+                } else null,
             )
         }
     }

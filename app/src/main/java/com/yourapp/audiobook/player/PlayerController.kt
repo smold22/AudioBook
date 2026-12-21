@@ -25,6 +25,7 @@ import androidx.media3.session.MediaSession
 import com.yourapp.audiobook.data.Bookmark
 import com.yourapp.audiobook.data.BookmarksStore
 import com.yourapp.audiobook.data.EqualizerStore
+import com.yourapp.audiobook.data.filterPreviewTracks
 import com.yourapp.audiobook.data.HistoryStore
 import com.yourapp.audiobook.data.LibraryStore
 import com.yourapp.audiobook.data.LibraryUpdatesStore
@@ -344,6 +345,7 @@ class PlayerController(
     val nextBookSuggestion: StateFlow<Book?> = _nextBookSuggestion.asStateFlow()
 
     private var bookEndHandled = false
+    private var hidePreviews = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -353,6 +355,11 @@ class PlayerController(
     private val wordClipping = WordClippingController(appContext, player, settingsStore, scope)
 
     init {
+        scope.launch {
+            settingsStore.hidePreviews.collect { enabled ->
+                hidePreviews = enabled
+            }
+        }
         // Восстанавливаем сохранённую скорость воспроизведения.
         scope.launch {
             val savedSpeed = settingsStore.playbackSpeed.first()
@@ -622,7 +629,10 @@ class PlayerController(
         if (position <= 0) return
         lastSavedTrack = track
         lastSavedPosition = position
-        scope.launch { progressStore.save(bookKey(nowPlaying.book), track, position) }
+        scope.launch {
+            val trackId = nowPlaying.tracks.getOrNull(track)?.url
+            progressStore.save(bookKey(nowPlaying.book), track, position, trackId)
+        }
     }
 
     private fun saveProgress() {
@@ -633,7 +643,10 @@ class PlayerController(
         if (track == lastSavedTrack && position == lastSavedPosition) return
         lastSavedTrack = track
         lastSavedPosition = position
-        scope.launch { progressStore.save(bookKey(nowPlaying.book), track, position) }
+        scope.launch {
+            val trackId = nowPlaying.tracks.getOrNull(track)?.url
+            progressStore.save(bookKey(nowPlaying.book), track, position, trackId)
+        }
     }
 
     private fun bookKey(book: Book): String = "${book.sourceId}:${book.id}"
@@ -687,22 +700,36 @@ class PlayerController(
         autoPlay: Boolean = true,
     ) {
         if (details.tracks.isEmpty()) return
+        val visibleTracks = filterPreviewTracks(details.tracks, hidePreviews)
+        if (visibleTracks.isEmpty()) return
+        val desiredTrackId = details.tracks.getOrNull(startIndex)?.url
+        val filteredStartIndex = if (hidePreviews) {
+            val mapped = desiredTrackId?.let { id -> visibleTracks.indexOfFirst { it.url == id } }
+            (if (mapped == null || mapped < 0) startIndex else mapped)
+                .coerceIn(0, visibleTracks.size - 1)
+        } else startIndex
+        val visibleDetails = if (hidePreviews) details.copy(tracks = visibleTracks) else details
+        val visibleLocalUris = if (hidePreviews && localUris != null) {
+            details.tracks.mapIndexedNotNull { index, track ->
+                if (track.isPreview == true) null else localUris.getOrNull(index)
+            }
+        } else localUris
         _sleepTimer.value = null
         fadeCancelledByUser = false
         // Новая книга не должна начинаться с приглушённой громкости.
         stopFade(restoreVolume = true)
-        mediaItemTransitionFrom = startIndex
+        mediaItemTransitionFrom = filteredStartIndex
         _nextBookSuggestion.value = null
-        val items = buildMediaItems(details, localUris)
+        val items = buildMediaItems(visibleDetails, visibleLocalUris)
         player.setMediaItems(
             items,
-            startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
+            filteredStartIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0)),
             if (startPositionMs > 0) startPositionMs else 0L,
         )
         player.prepare()
         player.playWhenReady = autoPlay
         equalizer.attachIfNeeded(player.audioSessionId)
-        _nowPlaying.value = NowPlaying(details.book, details.tracks, details)
+        _nowPlaying.value = NowPlaying(visibleDetails.book, visibleDetails.tracks, visibleDetails)
         // Счётчик означает именно запуск воспроизведения: подготовка книги
         // на паузе не должна открывать плеер на ТВ как реакцию на «Слушать».
         if (autoPlay) _playStarts.value = _playStarts.value + 1

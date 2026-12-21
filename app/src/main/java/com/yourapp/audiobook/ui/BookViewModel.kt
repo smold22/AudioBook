@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.TrackPosition
+import com.yourapp.audiobook.data.filterPreviewTracks
+import com.yourapp.audiobook.data.filterPreviews
+
 import com.yourapp.audiobook.player.PlaybackService
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.source.api.BookDetails
@@ -62,8 +65,9 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
         val position = controller.player.currentPosition.coerceAtLeast(0L)
         val track = controller.player.currentMediaItemIndex
         if (position <= 0 && !controller.player.isPlaying) return
+        val trackId = nowPlaying.tracks.getOrNull(track)?.url
         _state.update {
-            it.copy(progress = TrackPosition(track, position), currentTrackIndex = track)
+            it.copy(progress = TrackPosition(track, position, trackId), currentTrackIndex = track)
         }
     }
 
@@ -71,6 +75,7 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             val hideFemale = appContext.settingsStore.hideFemaleAuthors.first()
+            val hidePreviews = appContext.settingsStore.hidePreviews.first()
             val offline = runCatching { appContext.downloadManager.offlineDetails(bookKey) }.getOrNull()
             if (offline != null) {
                 val book = offline.book.copy(title = offline.book.title.ifBlank { _state.value.book?.title.orEmpty() })
@@ -88,7 +93,10 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
                         loading = false,
                         progress = progress,
                         currentTrackIndex = currentIndex,
-                        seriesBooks = AuthorGender.filterFemale(offline.seriesBooks, hideFemale),
+                        seriesBooks = filterPreviews(
+                            AuthorGender.filterFemale(offline.seriesBooks, hideFemale),
+                            hidePreviews,
+                        ),
                     )
                 }
                 loadSimilar()
@@ -119,12 +127,16 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
                     seriesIndex = details.book.seriesIndex ?: book.seriesIndex,
                     seriesUrl = details.book.seriesUrl ?: book.seriesUrl,
                 )
-                val newDetails = details.copy(book = merged)
+                val visibleTracks = filterPreviewTracks(details.tracks, hidePreviews)
+                val newDetails = details.copy(book = merged, tracks = visibleTracks)
                 appContext.bookCache.put(merged)
-                val seriesBooks = AuthorGender.filterFemale(
-                    newDetails.seriesBooks.filterNot { it.url == merged.url }
-                        .sortedWith(compareBy<Book> { it.seriesIndex == null }.thenBy { it.seriesIndex }),
-                    hideFemale,
+                val seriesBooks = filterPreviews(
+                    AuthorGender.filterFemale(
+                        newDetails.seriesBooks.filterNot { it.url == merged.url }
+                            .sortedWith(compareBy<Book> { it.seriesIndex == null }.thenBy { it.seriesIndex }),
+                        hideFemale,
+                    ),
+                    hidePreviews,
                 ).onEach { appContext.bookCache.put(it) }
                 val progress = appContext.progressStore.load(bookKey)
                 val currentIndex = appContext.playerController.player.currentMediaItemIndex
@@ -172,8 +184,11 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
     fun continuePlayback() {
         val progress = _state.value.progress ?: return
         val tracks = _state.value.details?.tracks ?: return
-        if (progress.trackIndex !in tracks.indices) return
-        playTrack(progress.trackIndex, progress.positionMs)
+        val index = progress.trackId?.let { id -> tracks.indexOfFirst { it.url == id } }
+            ?.takeIf { it >= 0 }
+            ?: progress.trackIndex
+        if (index !in tracks.indices) return
+        playTrack(index, progress.positionMs)
     }
 
     /** Подбирает похожие книги из своих источников в фоне и кладёт в состояние. */
@@ -187,9 +202,13 @@ class BookViewModel(app: Application, private val bookKey: String) : AndroidView
                 )
                 if (cached.isNullOrEmpty()) return@launch
                 val hideFemale = appContext.settingsStore.hideFemaleAuthors.first()
+                val hidePreviews = appContext.settingsStore.hidePreviews.first()
                 _state.update {
                     it.copy(
-                        similarBooks = AuthorGender.filterFemale(cached, hideFemale),
+                        similarBooks = filterPreviews(
+                            AuthorGender.filterFemale(cached, hideFemale),
+                            hidePreviews,
+                        ),
                         similarLoading = false,
                     )
                 }

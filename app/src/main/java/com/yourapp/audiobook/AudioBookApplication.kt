@@ -47,7 +47,6 @@ import com.yourapp.audiobook.source.extra.AknigaSource
 import com.yourapp.audiobook.source.extra.AknigXyzSource
 import com.yourapp.audiobook.source.extra.AudioKnigaBizSource
 import com.yourapp.audiobook.source.extra.AudioknigiOnlainSource
-import com.yourapp.audiobook.source.extra.AuthorTodaySource
 import com.yourapp.audiobook.source.extra.Aknigi24Source
 import com.yourapp.audiobook.source.extra.AudioknigaLifeSource
 import com.yourapp.audiobook.source.extra.AudioknigiFunSource
@@ -384,7 +383,6 @@ sourceRegistry = SourceRegistry().apply {
             register(AudioknigaLifeSource())
             register(AudioknigiTopSource())
             register(AknigaComSource())
-            register(AuthorTodaySource())
             register(RuKnigaMeSource())
             register(TAudioknigiMp3Source())
             register(AknigXyzSource())

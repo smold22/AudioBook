@@ -44,7 +44,6 @@ class AllSourcesCheckTest {
             AudioknigaLifeSource(),
             AudioknigiTopSource(),
             AknigaComSource(),
-            AuthorTodaySource(),
             RuKnigaMeSource(),
             TAudioknigiMp3Source(),
             AknigXyzSource(),

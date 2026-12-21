@@ -86,20 +86,22 @@ fun ProfileScreen(navController: NavHostController) {
             // 64.dp panel + 16.dp top padding, как в fragment_preference.xml.
             Spacer(Modifier.height(80.dp))
 
-            AnixartCategoryLabel("Как пройти в библиотеку ↓", colors)
-            AnixartPreferenceGroup(count = 1) { index ->
-                AnixartPreferenceRow(
-                    icon = { AnixartPreferenceIcon(Icons.AutoMirrored.Filled.List, colors) },
-                    title = "Библиотека",
-                    summary = "Прочитанные книги и обновления",
-                    index = index,
-                    count = 1,
-                    colors = colors,
-                    onClick = { navController.navigate("library") },
-                )
-            }
+            if (!isTvMode) {
+                AnixartCategoryLabel("Как пройти в библиотеку ↓", colors)
+                AnixartPreferenceGroup(count = 1) { index ->
+                    AnixartPreferenceRow(
+                        icon = { AnixartPreferenceIcon(Icons.AutoMirrored.Filled.List, colors) },
+                        title = "Библиотека",
+                        summary = "Прочитанные книги и обновления",
+                        index = index,
+                        count = 1,
+                        colors = colors,
+                        onClick = { navController.navigate("library") },
+                    )
+                }
 
-            Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(16.dp))
+            }
             AnixartCategoryLabel("Разделы", colors)
             val rows = listOf(
                 ProfileRowSpec(
