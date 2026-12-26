@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.util.Log
 import androidx.documentfile.provider.DocumentFile
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.AudioTrack
@@ -26,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** Папка по умолчанию для скачанных книг: .../files/AudioBook */
@@ -42,6 +42,16 @@ fun trackFileNames(details: BookDetails): List<String> =
         if (track.url.startsWith("http")) DownloadService.trackFileName(index, track)
         else track.url
     }
+
+/** Расширения локальных аудиофайлов, которые ищем в папках скачанных книг. */
+private val AUDIO_EXTENSIONS = listOf(".mp3", ".aac", ".m4a")
+
+fun isAudioFileName(name: String): Boolean =
+    AUDIO_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }
+
+private fun String.removeAudioExtension(): String =
+    AUDIO_EXTENSIONS.firstOrNull { endsWith(it, ignoreCase = true) }
+        ?.let { dropLast(it.length) } ?: this
 
 enum class DownloadStatus { DOWNLOADING, COMPLETE, ERROR }
 
@@ -96,12 +106,82 @@ class DownloadManager(
         }
         scope.launch {
             migrateDownloadRoot()
+            val convertedLegacyAac = runCatching { migrateLegacyAacFiles() }.getOrDefault(emptySet())
             val books = settingsStore.downloadedBooks()
             _downloadedBooks.update { it + books }
             _downloadedKeys.update { it + books.keys }
-            _downloadedTracks.update { settingsStore.downloadedTrackNames() }
+            val trackNames = settingsStore.downloadedTrackNames()
+            if (convertedLegacyAac.isEmpty()) {
+                _downloadedTracks.update { trackNames }
+            } else {
+                val updated = trackNames.mapValues { (_, names) ->
+                    names.map { name ->
+                        val m4a = if (name.endsWith(".aac", ignoreCase = true)) {
+                            name.dropLast(4) + ".m4a"
+                        } else {
+                            null
+                        }
+                        if (m4a != null && m4a in convertedLegacyAac) m4a else name
+                    }.toSet()
+                }
+                updated.forEach { (key, names) ->
+                    if (names != trackNames[key]) {
+                        runCatching { settingsStore.saveDownloadedTracks(key, names) }
+                    }
+                }
+                _downloadedTracks.update { updated }
+            }
             migrateLegacyDownloads()
         }
+    }
+
+    /**
+     * Переупаковывает старые HLS-треки `.aac` (сырой ADTS) в `.m4a` в личной
+     * папке загрузок. ExoPlayer не знает длительности ADTS и не даёт его
+     * перематывать; M4A с треком AAC решает обе проблемы без перекодирования.
+     * Возвращает имена получившихся `.m4a`-файлов.
+     */
+    private fun migrateLegacyAacFiles(): Set<String> {
+        val converted = mutableSetOf<String>()
+        val root = appContext.appDownloadsRoot()
+        val dirs = root.listFiles { f -> f.isDirectory } ?: return converted
+        for (dir in dirs) {
+            val aacFiles = dir.listFiles { f -> f.isFile && f.name.endsWith(".aac", ignoreCase = true) } ?: continue
+            for (aac in aacFiles) {
+                val m4a = File(dir, aac.name.dropLast(4) + ".m4a")
+                val tmp = File(dir, m4a.name + ".part")
+                if (m4a.isFile && m4a.length() > 0) {
+                    aac.delete()
+                    converted += m4a.name
+                    continue
+                }
+                try {
+                    if (tmp.exists()) tmp.delete()
+                    val writer = AdtsM4aWriter(tmp)
+                    try {
+                        aac.inputStream().use { input ->
+                            val buf = ByteArray(256 * 1024)
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read <= 0) break
+                                writer.feed(buf, 0, read)
+                            }
+                        }
+                        writer.finish()
+                    } catch (e: Exception) {
+                        writer.abort()
+                        throw e
+                    }
+                    if (m4a.exists()) m4a.delete()
+                    if (!tmp.renameTo(m4a)) throw IOException("Не удалось переименовать ${tmp.name}")
+                    aac.delete()
+                    converted += m4a.name
+                } catch (_: Exception) {
+                    runCatching { tmp.delete() }
+                }
+            }
+        }
+        return converted
     }
 
     /** Переносит ранее скачанные книги из files/Download в files/AudioBook. */
@@ -112,7 +192,7 @@ class DownloadManager(
         if (!oldRoot.isDirectory) return
         newRoot.mkdirs()
         oldRoot.listFiles { f -> f.isDirectory }?.forEach { dir ->
-            if (dir.name == ".torrents" || hasMp3Files(dir)) {
+            if (dir.name == ".torrents" || hasAudioFiles(dir)) {
                 val target = File(newRoot, dir.name)
                 if (target.exists()) return@forEach
                 if (!dir.renameTo(target)) {
@@ -147,17 +227,17 @@ class DownloadManager(
 
     private suspend fun findBookFolder(dirName: String): String? {
         val appDir = File(appContext.appDownloadsRoot(), dirName)
-        if (hasMp3Files(appDir)) return APP_FOLDER
+        if (hasAudioFiles(appDir)) return APP_FOLDER
         val tree = settingsStore.currentDownloadFolder() ?: return null
         val root = DocumentFile.fromTreeUri(appContext, Uri.parse(tree)) ?: return null
         val dir = root.findFile(dirName)
-        val hasFiles = dir?.listFiles()?.any { it.isFile && it.name?.endsWith(".mp3") == true } == true
+        val hasFiles = dir?.listFiles()?.any { it.isFile && it.name?.let(::isAudioFileName) == true } == true
         return if (hasFiles) tree else null
     }
 
-    private fun hasMp3Files(dir: File): Boolean {
+    private fun hasAudioFiles(dir: File): Boolean {
         if (!dir.isDirectory) return false
-        return dir.listFiles { file -> file.isFile && file.name.endsWith(".mp3") }?.isNotEmpty() == true
+        return dir.listFiles { file -> file.isFile && isAudioFileName(file.name) }?.isNotEmpty() == true
     }
 
     /**
@@ -183,7 +263,7 @@ class DownloadManager(
 
                 // 1. Проверяем случай: если САМА выбранная папка содержит mp3-файлы книги напрямую.
                 val directFiles = root.listFiles()
-                    ?.filter { it.isFile && it.name?.endsWith(".mp3", ignoreCase = true) == true }
+                    ?.filter { it.isFile && it.name?.let(::isAudioFileName) == true }
                     ?.sortedBy { it.name }
                     ?: emptyList()
 
@@ -223,7 +303,7 @@ class DownloadManager(
                 for (dir in root.listFiles().filter { it.isDirectory }) {
                     val dirName = dir.name ?: continue
                     val files = dir.listFiles()
-                        ?.filter { it.isFile && it.name?.endsWith(".mp3", ignoreCase = true) == true }
+                        ?.filter { it.isFile && it.name?.let(::isAudioFileName) == true }
                         ?.sortedBy { it.name }
                         ?: emptyList()
                     if (files.isEmpty()) continue
@@ -271,7 +351,7 @@ class DownloadManager(
             val found = mutableListOf<String>()
 
             // 1. Прямые файлы в корне appDownloadsRoot
-            val directFiles = root.listFiles { f -> f.isFile && f.name.endsWith(".mp3", ignoreCase = true) }
+            val directFiles = root.listFiles { f -> f.isFile && isAudioFileName(f.name) }
                 ?.sortedBy { it.name }
                 ?: emptyList<File>()
             if (directFiles.isNotEmpty()) {
@@ -298,7 +378,7 @@ class DownloadManager(
             // 2. Вложенные папки
             root.listFiles { f -> f.isDirectory }?.forEach { dir ->
                 val dirName = dir.name ?: return@forEach
-                val files = dir.listFiles { f -> f.isFile && f.name.endsWith(".mp3", ignoreCase = true) }
+                val files = dir.listFiles { f -> f.isFile && isAudioFileName(f.name) }
                     ?.sortedBy { it.name }
                     ?.toList()
                     ?: emptyList()
@@ -492,7 +572,7 @@ class DownloadManager(
         return null
     }
     private fun trackTitleFromFileName(name: String, index: Int): String =
-        name.removeSuffix(".mp3")
+        name.removeAudioExtension()
             .replace(Regex("^\\s*\\d+\\s*[-._]?\\s*"), "")
             .replace(Regex("[-._]+"), " ")
             .trim()
@@ -536,12 +616,12 @@ class DownloadManager(
         val coverUrl: String? = if (folderRef == APP_FOLDER) {
             val root = appContext.appDownloadsRoot()
             val bookDir = if (dirName.isEmpty()) root else File(root, dirName)
-            val files = bookDir.listFiles { f -> f.isFile && f.name.endsWith(".mp3", ignoreCase = true) }?.toList().orEmpty()
+            val files = bookDir.listFiles { f -> f.isFile && isAudioFileName(f.name) }?.toList().orEmpty()
             extractEmbeddedCoverFromFiles(files, bookKey)
         } else {
             val rootDoc = DocumentFile.fromTreeUri(appContext, Uri.parse(folderRef)) ?: return@withContext false
             val targetDir = if (dirName.isEmpty()) rootDoc else rootDoc.findFile(dirName) ?: rootDoc
-            val files = targetDir.listFiles().filter { it.isFile && it.name?.endsWith(".mp3", ignoreCase = true) == true }
+            val files = targetDir.listFiles().filter { it.isFile && it.name?.let(::isAudioFileName) == true }
             extractEmbeddedCover(files, bookKey)
         }
 
@@ -641,19 +721,12 @@ class DownloadManager(
             // Транслит-вариант (имя папки как есть): некоторые источники хранят его так же.
             add(title)
         }.distinct()
-        Log.d("CoverFind", "query=$title → $queries")
         for (query in queries) {
             for (source in app.sourceRegistry.sources) {
                 val results = runCatching { source.search(query, 20) }.getOrNull() ?: continue
-                val byCover = results.filter { it.coverUrl != null }
-                val byTitle = byCover.filter { coverTitleMatches(it.title, query) }
+                val byTitle = results.filter { it.coverUrl != null && coverTitleMatches(it.title, query) }
                 if (byTitle.isNotEmpty()) {
-                    val choice = byTitle.first()
-                    Log.d("CoverFind", "MATCH query='$query' source=${source.id} title='${choice.title}' cover=${choice.coverUrl}")
-                    return choice.coverUrl
-                }
-                if (byCover.isNotEmpty()) {
-                    Log.d("CoverFind", "no-match query='$query' source=${source.id} candidates=${byCover.take(3).map { "'${it.title}'" }}")
+                    return byTitle.first().coverUrl
                 }
             }
         }
@@ -909,8 +982,9 @@ suspend fun offlineTrackUris(bookKey: String, trackNames: List<String>): List<Ur
         // Собираем кандидатов из всех известных мест хранения.
         val candidates = linkedMapOf<String, Uri>()
         fun addFile(name: String, uri: Uri) {
-            val logical = name.removeSuffix(".part.mp3")
-            if (logical.endsWith(".mp3")) candidates.putIfAbsent(logical, uri)
+            if (name.contains(".part")) return
+            if (!isAudioFileName(name)) return
+            candidates.putIfAbsent(name, uri)
         }
 
         for (dirName in dirCandidates) {
@@ -935,7 +1009,7 @@ suspend fun offlineTrackUris(bookKey: String, trackNames: List<String>): List<Ur
                 runCatching {
                     resolveTreeUriToFile(Uri.parse(folderRef))?.let { rootDir ->
                         val bookDir = if (dirName.isEmpty()) rootDir else File(rootDir, dirName)
-                        bookDir.listFiles { f -> f.isFile && f.name.endsWith(".mp3") }?.forEach { file ->
+                        bookDir.listFiles { f -> f.isFile && isAudioFileName(f.name) }?.forEach { file ->
                             addFile(file.name, Uri.fromFile(file))
                         }
                     }
@@ -966,7 +1040,7 @@ suspend fun offlineTrackUris(bookKey: String, trackNames: List<String>): List<Ur
             // 3. Личная папка приложения.
             runCatching {
                 File(appContext.appDownloadsRoot(), dirName)
-                    .listFiles { f -> f.isFile && f.name.endsWith(".mp3") }?.forEach { file ->
+                    .listFiles { f -> f.isFile && isAudioFileName(f.name) }?.forEach { file ->
                         addFile(file.name, Uri.fromFile(file))
                     }
             }
@@ -974,7 +1048,7 @@ suspend fun offlineTrackUris(bookKey: String, trackNames: List<String>): List<Ur
             // 4. Устаревшая папка загрузок приложения.
             runCatching {
                 File(appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), dirName)
-                    .listFiles { f -> f.isFile && f.name.endsWith(".mp3") }?.forEach { file ->
+                    .listFiles { f -> f.isFile && isAudioFileName(f.name) }?.forEach { file ->
                         addFile(file.name, Uri.fromFile(file))
                     }
             }

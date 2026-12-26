@@ -27,6 +27,12 @@ android {
         versionName = "1.6.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // x86/x86_64 нужны только эмулятору; на устройствах используется ARM.
+        // Отсекаем их, чтобы не паковать лишние ~32 МБ libtorrent4j.so.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -42,7 +48,10 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             optimization {
-                enable = false
+                enable = true
+                keepRules {
+                    files.add(file("proguard-rules.pro"))
+                }
             }
         }
     }

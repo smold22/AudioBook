@@ -91,12 +91,12 @@ fun SourceScreen(navController: NavHostController) {
                         Column(Modifier.weight(1f)) {
                             Text(source.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "ID: ${source.id}",
+                                "ID: ${source.displayId}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Text(
-                                source.baseUrl,
+                                source.displayBaseUrl,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

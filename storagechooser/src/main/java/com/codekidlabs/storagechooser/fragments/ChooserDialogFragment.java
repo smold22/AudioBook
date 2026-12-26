@@ -7,7 +7,6 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -47,7 +46,6 @@ public class ChooserDialogFragment extends android.app.DialogFragment {
 
     private List<Storages> storagesList;
     private List<String> customStoragesList;
-    private String TAG = "StorageChooser";
     private MemoryUtil memoryUtil = new MemoryUtil();
     private FileUtil fileUtil = new FileUtil();
 
@@ -159,11 +157,9 @@ public class ChooserDialogFragment extends android.app.DialogFragment {
                                 preDirPath = dirPath + preDef;
                                 DiskUtil.saveChooserPathPreference(mConfig.getPreference(), preDirPath);
                             } else {
-                                Log.w(TAG, "Predefined path is null set it by .withPredefinedPath() to builder. Saving root directory");
                                 DiskUtil.saveChooserPathPreference(mConfig.getPreference(), preDirPath);
                             }
                         } else {
-                            //Log.d("StorageChooser", "Chosen path: " + dirPath);
                             if (mConfig.isApplyThreshold()) {
                                 startThresholdTest(i);
                             } else {
@@ -204,9 +200,6 @@ public class ChooserDialogFragment extends android.app.DialogFragment {
                 String suffixedAvailableMem = String.valueOf(memoryUtil.suffixedSize(availableMem, thresholdSuffix)) + " " + thresholdSuffix;
                 Toast.makeText(getActivity().getApplicationContext(), getString(R.string.toast_threshold_breached, suffixedAvailableMem), Toast.LENGTH_SHORT).show();
             }
-        } else {
-            // THROW: error in log
-            Log.e(TAG, "add .withThreshold(int size, String suffix) to your StorageChooser.Builder instance");
         }
     }
 

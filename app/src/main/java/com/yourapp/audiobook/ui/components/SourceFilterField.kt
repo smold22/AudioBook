@@ -88,7 +88,7 @@ fun SourceFilterField(
                         Column {
                             Text(source.name)
                             Text(
-                                source.baseUrl,
+                                source.displayBaseUrl,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -1,7 +1,6 @@
 package com.yourapp.audiobook.torrent
 
 import android.content.Context
-import android.util.Log
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -15,12 +14,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.libtorrent4j.AlertListener
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
-import org.libtorrent4j.alerts.Alert
-import org.libtorrent4j.alerts.AlertType
 import org.libtorrent4j.swig.remove_flags_t
 
 data class TorrentState(
@@ -53,23 +49,6 @@ class TorrentManager(context: Context) {
                         settings.listenInterfaces("0.0.0.0:0")
                         SessionManager().also { it.start(org.libtorrent4j.SessionParams(settings)) }
                     }.getOrNull()
-                    session?.let { sm ->
-                        Log.d(TAG, "session created, running=${sm.isRunning()}")
-                        runCatching {
-                            sm.addListener(object : AlertListener {
-                                override fun types(): IntArray = intArrayOf(
-                                    AlertType.TRACKER_ERROR.swig(),
-                                    AlertType.TRACKER_WARNING.swig(),
-                                    AlertType.LISTEN_FAILED.swig(),
-                                    AlertType.PEER_ERROR.swig(),
-                                )
-
-                                override fun alert(alert: Alert<*>) {
-                                    Log.d(TAG, "ALERT ${alert.javaClass.simpleName}: ${alert.message()}")
-                                }
-                            })
-                        }
-                    }
                 }
             }
         }
@@ -139,20 +118,10 @@ class TorrentManager(context: Context) {
     }
 
     private suspend fun poll(bookKey: String, handle: TorrentHandle) {
-        var lastLogSec = -1L
-        var lastPercent = -1
         while (scope.isActive) {
             val status = withContext(Dispatchers.IO) { handle.status() }
             val percent = (status.progress() * 100).toInt().coerceIn(0, 100)
             val finished = status.isSeeding || status.isFinished || percent >= 100
-            val nowSec = System.currentTimeMillis() / 1000
-            if (nowSec - lastLogSec >= 5 || finished) {
-                lastLogSec = nowSec
-                if (percent != lastPercent || finished) {
-                    lastPercent = percent
-                    Log.d(TAG, "book=${bookKey.takeLast(40)} state=${status.state()} percent=$percent peers=${status.numPeers()} rate=${status.downloadRate()}")
-                }
-            }
             _states.update {
                 it + (bookKey to TorrentState(
                     bookKey = bookKey,
@@ -167,9 +136,5 @@ class TorrentManager(context: Context) {
             }
             delay(1000)
         }
-    }
-
-    private companion object {
-        const val TAG = "TorrentManager"
     }
 }

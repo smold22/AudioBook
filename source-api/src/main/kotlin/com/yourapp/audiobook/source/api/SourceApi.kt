@@ -45,6 +45,12 @@ interface AudiobookSource {
     val name: String
     val baseUrl: String
 
+    /** ID источника для отображения в интерфейсе (по умолчанию совпадает с [id]). */
+    val displayId: String get() = id
+
+    /** Адрес источника для отображения в интерфейсе (по умолчанию совпадает с [baseUrl]). */
+    val displayBaseUrl: String get() = baseUrl
+
     suspend fun home(page: Int): List<Book>
 
     suspend fun search(query: String, page: Int): List<Book>

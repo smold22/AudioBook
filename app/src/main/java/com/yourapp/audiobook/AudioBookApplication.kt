@@ -3,6 +3,7 @@ package com.yourapp.audiobook
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -28,6 +29,7 @@ import com.yourapp.audiobook.data.SourceHealthTracker
 import com.yourapp.audiobook.data.SourcesSimilarProvider
 import com.yourapp.audiobook.data.WatchlistStore
 import com.yourapp.audiobook.data.sync.SyncManager
+import java.io.File
 import com.yourapp.audiobook.download.DownloadManager
 import com.yourapp.audiobook.player.PlayerController
 import com.yourapp.audiobook.player.PlaybackService
@@ -58,6 +60,7 @@ import com.yourapp.audiobook.source.extra.AudiopolkaSource
 import com.yourapp.audiobook.source.extra.BazaKnigSource
 import com.yourapp.audiobook.source.extra.BookZvukSource
 import com.yourapp.audiobook.source.extra.BookishSource
+import com.yourapp.audiobook.source.extra.ChituhaSource
 import com.yourapp.audiobook.source.extra.GolosomSource
 import com.yourapp.audiobook.source.extra.KnigaAudioSource
 import com.yourapp.audiobook.source.extra.KnigaVuheSource
@@ -66,6 +69,7 @@ import com.yourapp.audiobook.source.extra.KnigobludSource
 import com.yourapp.audiobook.source.extra.Lis10bookSource
 import com.yourapp.audiobook.source.extra.MdsSource
 import com.yourapp.audiobook.source.extra.OtrubSource
+import com.yourapp.audiobook.source.extra.PatephoneSource
 import com.yourapp.audiobook.source.extra.PoleknigSource
 import com.yourapp.audiobook.source.extra.RuKnigaMeSource
 import com.yourapp.audiobook.source.extra.SlushatKnigiSource
@@ -392,6 +396,11 @@ register(KnigiAudioNetSource())
             register(AudiopolkaSource())
             register(AudioKnigaBizSource())
             register(MdsSource())
+            register(ChituhaSource())
+            register(PatephoneSource(
+                storageFile = File(filesDir, "patephone_auth.json"),
+                playbackUserAgent = patephonePlaybackUserAgent(),
+            ))
         }
 bookCache = BookCache()
         descriptionCache = BookDescriptionStore(this)
@@ -437,6 +446,20 @@ syncManager.start()
         applicationScope.launch {
             sourceHealth.checkAllSequentially(sourceRegistry.sources)
         }
+    }
+
+    /** User-Agent для CDN Patephone: `PatephoneAndroid/{version}({build}) ({device}; Android {release})`. */
+    private fun patephonePlaybackUserAgent(): String {
+        val manufacturer = Build.MANUFACTURER?.trim().orEmpty()
+        val model = Build.MODEL?.trim().orEmpty()
+        val device = when {
+            manufacturer.isEmpty() && model.isEmpty() -> "Android"
+            model.isEmpty() -> manufacturer
+            manufacturer.isEmpty() -> model
+            model.startsWith(manufacturer, ignoreCase = true) -> model
+            else -> "$manufacturer $model"
+        }
+        return "PatephoneAndroid/14.10.1(598) ($device; Android ${Build.VERSION.RELEASE})"
     }
 
     /** Восстанавливает корректное состояние компонентов иконки лаунчера при старте. */

@@ -4,7 +4,6 @@ package com.codekidlabs.storagechooser.utils;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
-import android.util.Log;
 
 import com.codekidlabs.storagechooser.StorageChooser;
 import com.codekidlabs.storagechooser.fragments.SecondaryChooserFragment;
@@ -27,8 +26,7 @@ public class DiskUtil {
             SharedPreferences.Editor editor = sharedPreferences.edit();
             editor.putString(SC_PREFERENCE_KEY, path);
             editor.apply();
-        } catch (NullPointerException e) {
-            Log.e("StorageChooser", "No sharedPreference was supplied. Supply sharedPreferencesObject via withPreference() or disable saving with actionSave(false)");
+        } catch (NullPointerException ignored) {
         }
     }
 

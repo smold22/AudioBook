@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Environment;
-import android.util.Log;
 
 import com.codekidlabs.storagechooser.fragments.ChooserDialogFragment;
 import com.codekidlabs.storagechooser.models.Config;
@@ -28,7 +27,6 @@ public class StorageChooser {
     public static OnCancelListener onCancelListener;
     public static OnMultipleSelectListener onMultipleSelectListener;
     public static String LAST_SESSION_PATH = null;
-    private final String TAG = this.getClass().getName();
     private Activity chooserActivity;
 
     /**
@@ -134,7 +132,6 @@ public class StorageChooser {
         return new OnSelectListener() {
             @Override
             public void onSelect(String path) {
-                Log.e(TAG, "You need to setup OnSelectListener from your side. OUTPUT: " + path);
             }
         };
     }
@@ -143,7 +140,6 @@ public class StorageChooser {
         return new OnCancelListener() {
             @Override
             public void onCancel() {
-                Log.e(TAG, "You need to setup OnCancelListener from your side. This is default OnCancelListener fired.");
             }
         };
     }
@@ -152,7 +148,6 @@ public class StorageChooser {
         return new OnMultipleSelectListener() {
             @Override
             public void onDone(ArrayList<String> selectedFilePaths) {
-                Log.e(TAG, "You need to setup OnMultipleSelectListener from your side. This is default OnMultipleSelectListener fired.");
             }
         };
     }

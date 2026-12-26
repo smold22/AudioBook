@@ -1,7 +1,5 @@
 package com.codekidlabs.storagechooser.filters;
 
-import android.util.Log;
-
 import com.codekidlabs.storagechooser.StorageChooser;
 
 import java.io.File;
@@ -14,7 +12,6 @@ import java.util.List;
  */
 
 public class UniversalFileFilter implements FileFilter {
-    protected static final String TAG = "UniversalFileFilter";
     private final boolean allowDirectories = true;
 
     private StorageChooser.FileType fileType;
@@ -112,13 +109,11 @@ public class UniversalFileFilter implements FileFilter {
             }).length;
 
             if (indexInList > 0) {
-                Log.i(TAG, "findInDirectory => " + dir.getName() + " return true for => " + indexInList);
                 return true;
             }
 
             for (File subDirectory : sub) {
                 if (findInDirectory(subDirectory)) {
-                    Log.i(TAG, "findInDirectory => " + subDirectory.toString());
                     return true;
                 }
             }

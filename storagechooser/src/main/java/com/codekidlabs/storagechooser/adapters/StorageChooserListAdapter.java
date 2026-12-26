@@ -6,7 +6,6 @@ import androidx.core.graphics.drawable.DrawableCompat;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.style.StyleSpan;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -111,8 +110,7 @@ public class StorageChooserListAdapter extends BaseAdapter {
 
         try {
             memoryPercentile = getPercentile(storages.getStoragePath());
-        } catch (MemoryNotAccessibleException e) {
-            e.printStackTrace();
+        } catch (MemoryNotAccessibleException ignored) {
         }
         // THE ONE AND ONLY MEMORY BAR
         if (shouldShowMemoryBar && memoryPercentile != -1) {
@@ -194,7 +192,6 @@ public class StorageChooserListAdapter extends BaseAdapter {
             mem = Integer.parseInt(size.replace(",", "").replace("KiB", ""));
         }
 
-        Log.d("TAG", "Memory:" + mem);
         return mem;
     }
 }

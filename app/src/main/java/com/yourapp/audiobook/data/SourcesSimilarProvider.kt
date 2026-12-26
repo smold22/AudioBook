@@ -1,6 +1,5 @@
 package com.yourapp.audiobook.data
 
-import android.util.Log
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.source.api.Book
 import kotlinx.coroutines.CancellationException
@@ -45,8 +44,7 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
                     computeForBook(bookKey, sourceDescription)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
-                    Log.w(TAG, "similar($bookKey): ${e.message}")
+                } catch (_: Exception) {
                     emptyList()
                 }
                 cache[bookKey] = result
@@ -62,10 +60,7 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
         }
 
     private suspend fun computeForBook(bookKey: String, sourceDescription: String?): List<Book> {
-        val (title, author, genre) = resolveContext(bookKey) ?: run {
-            Log.i(TAG, "similar($bookKey) resolveContext=null")
-            return emptyList()
-        }
+        val (title, author, genre) = resolveContext(bookKey) ?: return emptyList()
         val query = author?.trim()?.takeIf { it.isNotBlank() } ?: title.trim()
         if (query.isBlank()) return emptyList()
 
@@ -95,10 +90,8 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
         }
 
         val pool = dedupeBooks(authorPool + genrePool).take(POOL_SIZE)
-        Log.i(TAG, "similar($bookKey) author=${authorPool.size} genre=${genrePool.size} pool=${pool.size}")
 
         if (pool.isEmpty()) {
-            Log.i(TAG, "similar($bookKey) pool=0")
             return emptyList()
         }
 
@@ -127,9 +120,6 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
             val score = textScore * TEXT_WEIGHT + genreBoost * GENRE_WEIGHT + authorBoost * AUTHOR_WEIGHT
             Triple(book, score, textScore)
         }
-        val top = scored.sortedByDescending { it.second }.take(3)
-            .joinToString("; ") { "«${it.first.title}»=${"%.2f".format(it.second)}" }
-        Log.i(TAG, "similar($bookKey) pool=${pool.size} txt=${scored.count { it.third > 0.0 }} | $top")
         return scored
             .sortedWith(compareByDescending<Triple<Book, Double, Double>> { it.second }.thenByDescending { it.third })
             .map { it.first }
@@ -156,8 +146,7 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
             return text
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "fetchDescription($bookKey): ${e.message}")
+        } catch (_: Exception) {
             return ""
         } finally {
             detailSemaphore.release()
@@ -295,7 +284,6 @@ class SourcesSimilarProvider(private val app: AudioBookApplication) {
     }
 
     private companion object {
-        const val TAG = "SourcesSimilar"
         const val MAX_RESULTS = 60
         const val POOL_SIZE = 12
         const val AUTHOR_POOL = 8

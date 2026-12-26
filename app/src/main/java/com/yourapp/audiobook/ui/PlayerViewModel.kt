@@ -2,7 +2,6 @@ package com.yourapp.audiobook.ui
 
 import android.app.Application
 import android.content.Intent
-import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,8 +68,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 try {
                     updateSnapshot()
-                } catch (e: Exception) {
-                    Log.w("PlayerViewModel", "updateSnapshot failed", e)
+                } catch (_: Exception) {
                 }
                 delay(500)
             }

@@ -11,7 +11,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
@@ -104,8 +103,6 @@ public class SecondaryChooserFragment extends android.app.DialogFragment {
         public void onClick(View view) {
             if (mConfig.isActionSave()) {
                 DiskUtil.saveChooserPathPreference(mConfig.getPreference(), theSelectedPath);
-            } else {
-                Log.d("StorageChooser", "Chosen path: " + theSelectedPath);
             }
 
             StorageChooser.onSelectListener.onSelect(theSelectedPath);
@@ -127,7 +124,6 @@ public class SecondaryChooserFragment extends android.app.DialogFragment {
         }
     };
     private boolean keyboardToggle;
-    private final String TAG = "StorageChooser";
     private boolean isFilePicker;
     private View.OnClickListener mCreateButtonClickListener = new View.OnClickListener() {
         @Override
@@ -546,9 +542,7 @@ public class SecondaryChooserFragment extends android.app.DialogFragment {
     private void evaluateAction(int i) {
         String preDefPath = mConfig.getPredefinedPath();
         boolean isCustom = mConfig.isAllowCustomPath();
-        if (preDefPath == null) {
-            Log.w(TAG, "No predefined path set");
-        } else if (isCustom) {
+        if (preDefPath != null && isCustom) {
             populateList("/" + customStoragesList.get(i));
         }
     }
@@ -690,7 +684,6 @@ public class SecondaryChooserFragment extends android.app.DialogFragment {
             volumeList = fileUtil.listFilesAsDir(theSelectedPath);
         }
 
-        Log.e("SCLib", theSelectedPath);
         if (volumeList != null) {
             for (File f : volumeList) {
                 if (!f.getName().startsWith(".")) {

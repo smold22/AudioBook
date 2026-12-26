@@ -1,6 +1,5 @@
 package com.yourapp.audiobook.data
 
-import android.util.Log
 import com.yourapp.audiobook.source.api.AudiobookSource
 import com.yourapp.audiobook.source.extra.USER_AGENT
 import kotlinx.coroutines.Dispatchers
@@ -53,11 +52,7 @@ class SourceHealthTracker {
         }
     }
 
-    private suspend fun check(source: AudiobookSource): Boolean {
-        val ok = ping(source.baseUrl)
-        Log.w(TAG, "check ${source.id} (${source.baseUrl}) -> $ok")
-        return ok
-    }
+    private suspend fun check(source: AudiobookSource): Boolean = ping(source.baseUrl)
 
     /** Любой HTTP-ответ (даже 403/500) значит, что сервер отвечает.
      *  Если ответа нет в течение [REQUEST_TIMEOUT_MS], источник считается неработающим. */
@@ -87,6 +82,5 @@ class SourceHealthTracker {
         const val REQUEST_TIMEOUT_MS = 7_000L
         const val ATTEMPTS = 1
         const val BACKOFF_MS = 0L
-        const val TAG = "SourceHealth"
     }
 }

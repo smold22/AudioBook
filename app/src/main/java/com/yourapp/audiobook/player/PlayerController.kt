@@ -34,6 +34,7 @@ import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.AudioTrack
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.source.api.BookDetails
+import com.yourapp.audiobook.source.extra.PatephoneSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -101,14 +102,18 @@ class PlayerController(
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
-                .header(
-                    "User-Agent",
-                    "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36",
-                )
+            val original = chain.request()
+            val request = original.newBuilder()
                 .apply {
-                    val host = chain.request().url.host
-                    if (host.contains("izib") && chain.request().header("Referer") == null) {
+                    // Не перетираем User-Agent, если его задал источник
+                    // (например, Patephone CDN требует PatephoneAndroid/...).
+                    if (original.header("User-Agent") == null) {
+                        header(
+                            "User-Agent",
+                            "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36",
+                        )
+                    }
+                    if (original.url.host.contains("izib") && original.header("Referer") == null) {
                         header("Referer", "https://pda.izib.uk/")
                     }
                 }
@@ -142,6 +147,13 @@ class PlayerController(
                         dataSpec.httpRequestHeaders + ("Referer" to ref),
                     )
                 host == null -> dataSpec
+                host == "patephone.com" || host.endsWith(".patephone.com") -> {
+                    // HLS-плейлист и сегменты Patephone отдаются только с
+                    // токенами сессии; сессия сама обновляет ad_token.
+                    val headers = PatephoneSession.playbackHeaders()
+                    if (headers.isEmpty()) dataSpec
+                    else dataSpec.withRequestHeaders(dataSpec.httpRequestHeaders + headers)
+                }
                 host.contains("redirectto.cc") ->
                     dataSpec.withRequestHeaders(
                         dataSpec.httpRequestHeaders + ("Referer" to "https://book-zvuk.com/"),

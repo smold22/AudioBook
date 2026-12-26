@@ -146,6 +146,8 @@ fun PlayerScreen(navController: NavHostController) {
     // Настройки внешнего вида: скрытие обложки/названия главы/«Осталось» и плотность.
     val uiConfig = LocalUiConfig.current
     val metrics = uiMetrics()
+    // Смартфон в горизонтальной ориентации: обложка слева (30%), управление справа (70%).
+    val phoneLandscape = !isTvMode && isLandscapeOrTv && uiConfig.playerShowCover
 
     LaunchedEffect(readerError) {
         readerError?.let {
@@ -441,6 +443,80 @@ fun PlayerScreen(navController: NavHostController) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
+                    PlayerControls(
+                        modifier = Modifier.fillMaxWidth(),
+                        content = controlsContent,
+                    )
+                }
+            }
+        } else if (phoneLandscape) {
+            // Смартфон в горизонтальной ориентации: обложка слева (30%),
+            // управление справа (70%).
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.3f)
+                        .fillMaxHeight()
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AsyncImage(
+                        model = playing.book.coverUrl,
+                        contentDescription = playing.book.title,
+                        imageLoader = app.imageLoader,
+                        modifier = Modifier
+                            .aspectRatio(2f / 3f)
+                            .clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.7f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ReaderSelector(
+                        currentReader = playing.book.reader,
+                        searching = readerSearching,
+                        hasChoices = readerOptions.size > 1,
+                        onClick = {
+                            if (readerOptions.size > 1) {
+                                showReaderDialog = true
+                            } else {
+                                Toast.makeText(context, "Других чтецов не найдено", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val currentTrack = playing.tracks.getOrNull(snapshot.trackIndex)
+                    if (uiConfig.playerShowTrackTitle) {
+                        Text(
+                            text = currentTrack?.title ?: playing.book.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                    }
+                    Text(
+                        text = playing.book.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
                     PlayerControls(
                         modifier = Modifier.fillMaxWidth(),
                         content = controlsContent,
