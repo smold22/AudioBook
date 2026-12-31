@@ -39,6 +39,7 @@ import com.yourapp.audiobook.ui.config.uiMetrics
 import com.yourapp.audiobook.ui.isGridView
 import com.yourapp.audiobook.ui.isTvMode
 import com.yourapp.audiobook.ui.rememberAppImageLoader
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 import com.yourapp.audiobook.ui.tvFocus
 
 /**
@@ -55,21 +56,22 @@ fun LazyListScope.bookItems(
     key: (Book) -> Any = { "${it.sourceId}:${it.id}" },
     action: (@Composable (Book) -> Unit)? = null,
 ) {
+    val uniqueBooks = books.distinctBy { key(it) }
     if (isGridView(viewMode)) {
-        val rows = books.chunked(spanCount)
+        val rows = uniqueBooks.chunked(spanCount)
         rows.forEachIndexed { rowIndex, row ->
             item(key = "grid-row-" + row.joinToString("|") { key(it).toString() }) {
                 BookGridRow(
                     books = row,
                     spanCount = spanCount,
-                    prefetchBooks = books.drop((rowIndex + 1) * spanCount).take(PREFETCH_COUNT),
+                    prefetchBooks = uniqueBooks.drop((rowIndex + 1) * spanCount).take(PREFETCH_COUNT),
                     onBookClick = onBookClick,
                     action = action,
                 )
             }
         }
     } else {
-        items(books, key = key) { book ->
+        items(uniqueBooks, key = key) { book ->
             if (action != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -164,7 +166,8 @@ private fun BookGridItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(11f / 15f)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(8.dp))
+                    .seasonalCardDecor(book.id.hashCode()),
                 contentScale = ContentScale.Crop,
             )
             if (action != null) {

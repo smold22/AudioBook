@@ -70,7 +70,10 @@ import com.yourapp.audiobook.ui.components.DownloadButton
 import com.yourapp.audiobook.ui.components.rememberDownloadStarter
 import com.yourapp.audiobook.ui.components.rememberTrackDownloadStarter
 import com.yourapp.audiobook.ui.config.uiMetrics
+import com.yourapp.audiobook.ui.seasonal.seasonalButtonDecor
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 import com.yourapp.audiobook.ui.theme.nowPlayingColor
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private const val MAX_DESCRIPTION_WORDS = 10
@@ -94,6 +97,11 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tvMode = isTvMode
     val scope = rememberCoroutineScope()
+    val cachedBook = remember(bookKey) { app.bookCache.get(bookKey) }
+    val openEffectSetting by remember {
+        app.settingsStore.bookOpenEffect.map<Boolean, Boolean?> { it }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    var openEffectDone by rememberSaveable(bookKey) { mutableStateOf(false) }
     val favoriteKeys by app.favoritesStore.favoriteKeys.collectAsStateWithLifecycle(initialValue = emptySet())
     val isFavorite = bookKey in favoriteKeys
     val watchlistKeys by app.watchlistStore.watchlistKeys.collectAsStateWithLifecycle(initialValue = emptySet())
@@ -243,7 +251,9 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                         item {
                             Button(
                                 onClick = { viewModel.continuePlayback() },
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .seasonalButtonDecor(),
                                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -295,7 +305,8 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                                     // на узком экране она по-прежнему занимает весь ряд.
                                     modifier = Modifier
                                         .widthIn(max = 420.dp)
-                                        .fillMaxWidth(),
+                                        .fillMaxWidth()
+                                        .seasonalButtonDecor(),
                                 ) {
                                     when {
                                         downloaded -> Text("Книга скачана")
@@ -382,6 +393,15 @@ fun BookScreen(bookKey: String, navController: NavHostController) {
                 }
             }
         }
+        if (!openEffectDone && openEffectSetting == true) {
+            val overlayBook = state.book ?: cachedBook
+            BookOpenOverlay(
+                coverUrl = overlayBook?.coverUrl,
+                title = overlayBook?.title.orEmpty(),
+                onFinished = { openEffectDone = true },
+                modifier = Modifier.matchParentSize(),
+            )
+        }
     }
 }
 
@@ -407,7 +427,8 @@ private fun BookHeader(
                         width = metrics.bookHeaderCoverWidth,
                         height = metrics.bookHeaderCoverHeight,
                     )
-                    .clip(RoundedCornerShape(10.dp)),
+                    .clip(RoundedCornerShape(10.dp))
+                    .seasonalCardDecor((book?.id ?: fallbackTitle).hashCode()),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.width(16.dp))

@@ -30,6 +30,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import coil3.compose.AsyncImage
 import com.yourapp.audiobook.player.NowPlaying
 import com.yourapp.audiobook.ui.rememberAppImageLoader
+import com.yourapp.audiobook.ui.seasonal.seasonalButtonDecor
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 import com.yourapp.audiobook.ui.tvFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -73,7 +75,9 @@ fun MiniPlayer(
                 model = nowPlaying.book.coverUrl,
                 contentDescription = nowPlaying.book.title,
                 imageLoader = imageLoader,
-                modifier = Modifier.size(width = 32.dp, height = 48.dp),
+                modifier = Modifier
+                    .size(width = 32.dp, height = 48.dp)
+                    .seasonalCardDecor(nowPlaying.book.id.hashCode()),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -92,7 +96,7 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onToggle) {
+            IconButton(onClick = onToggle, modifier = Modifier.seasonalButtonDecor()) {
                 Icon(
                     imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                     contentDescription = if (isPlaying) "Пауза" else "Воспроизвести",

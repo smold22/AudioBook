@@ -29,9 +29,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -85,6 +87,8 @@ import com.yourapp.audiobook.data.IgnoreSection
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.source.api.Genre
 import com.yourapp.audiobook.ui.config.UiConfigSettingsSection
+import com.yourapp.audiobook.ui.seasonal.SeasonalTheme
+import com.yourapp.audiobook.ui.seasonal.rememberSeasonalTheme
 import com.yourapp.audiobook.update.UpdateStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -122,6 +126,13 @@ private val fontOptions = listOf(
     SettingsStore.FONT_VERY_LARGE to "Очень большой",
 )
 
+private val holidayOptions = listOf(
+    SettingsStore.HOLIDAY_AUTO to "Автоматически по дате",
+    SettingsStore.HOLIDAY_NEW_YEAR to "Новый год",
+    SettingsStore.HOLIDAY_HALLOWEEN to "Хэллоуин",
+    SettingsStore.HOLIDAY_NONE to "Выключено",
+)
+
 private val wordClippingOptions = listOf(
     SettingsStore.WORD_CLIPPING_OFF to "Выключено",
     SettingsStore.WORD_CLIPPING_QUIET to "Тихо (7%)",
@@ -142,6 +153,7 @@ fun SettingsScreen(navController: NavHostController) {
     var showCacheConfirm by remember { mutableStateOf(false) }
     var cacheCleared by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showHolidayDialog by remember { mutableStateOf(false) }
     var showViewDialog by remember { mutableStateOf(false) }
     var showHomeGenreDialog by remember { mutableStateOf(false) }
     var showFontDialog by remember { mutableStateOf(false) }
@@ -155,6 +167,8 @@ fun SettingsScreen(navController: NavHostController) {
     val ignoredGenres by app.settingsStore.ignoredFlow(IgnoreSection.GENRE)
         .collectAsStateWithLifecycle(initialValue = emptySet())
     val themeMode by app.settingsStore.themeMode.collectAsStateWithLifecycle(initialValue = SettingsStore.THEME_SYSTEM)
+    val holidayTheme by app.settingsStore.holidayTheme.collectAsStateWithLifecycle(initialValue = SettingsStore.HOLIDAY_AUTO)
+    val halloweenForcedDark = rememberSeasonalTheme() == SeasonalTheme.HALLOWEEN
     val tvDevice = remember(context) { UiModeRouter.isTvDevice(context) }
     val isTvMode = tvDevice
     val resumeOnLaunch by app.settingsStore.resumeOnLaunch.collectAsStateWithLifecycle(initialValue = false)
@@ -173,6 +187,7 @@ fun SettingsScreen(navController: NavHostController) {
     val hideFemaleAuthors by app.settingsStore.hideFemaleAuthors.collectAsStateWithLifecycle(initialValue = false)
     val hidePreviews by app.settingsStore.hidePreviews.collectAsStateWithLifecycle(initialValue = false)
     val closeOnBackLongPress by app.settingsStore.closeOnBackLongPress.collectAsStateWithLifecycle(initialValue = false)
+    val bookOpenEffect by app.settingsStore.bookOpenEffect.collectAsStateWithLifecycle(initialValue = true)
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -376,19 +391,28 @@ fun SettingsScreen(navController: NavHostController) {
             }.getOrNull()
         }
     }
-    val themeLabel = themeOptions.firstOrNull { it.first == themeMode }?.second ?: "Системная"
+    val themeLabel = if (halloweenForcedDark) {
+        "Тёмная (включён Хэллоуин)"
+    } else {
+        themeOptions.firstOrNull { it.first == themeMode }?.second ?: "Системная"
+    }
     val viewLabel = when {
         viewMode == SettingsStore.VIEW_GRID && isTvMode -> "Сетка в 2 столбца"
         viewMode == SettingsStore.VIEW_GRID3 && isTvMode -> "Столбцы"
         else -> viewOptions.firstOrNull { it.first == viewMode }?.second ?: "Список"
    }
     val fontLabel = fontOptions.firstOrNull { it.first == fontMode }?.second ?: "Средний"
+    val holidayLabel = holidayOptions.firstOrNull { it.first == holidayTheme }?.second ?: "Автоматически по дате"
     val wordClippingLabel = wordClippingOptions
         .firstOrNull { it.first == wordClippingLevel }?.second ?: "Выключено"
-    val settingsDark = when (themeMode) {
-        SettingsStore.THEME_DARK -> true
-        SettingsStore.THEME_LIGHT -> false
-        else -> isSystemInDarkTheme()
+    val settingsDark = if (halloweenForcedDark) {
+        true
+    } else {
+        when (themeMode) {
+            SettingsStore.THEME_DARK -> true
+            SettingsStore.THEME_LIGHT -> false
+            else -> isSystemInDarkTheme()
+        }
     }
     val settingsColors = AnixartSettingsColors(settingsDark)
     val updateSubtitle = when (val s = updateStatus) {
@@ -435,6 +459,12 @@ fun SettingsScreen(navController: NavHostController) {
         onClick = { showViewDialog = true },
     )
     generalRows += AnixartSettingsRowSpec(
+        icon = Icons.Filled.Celebration,
+        title = "Праздники",
+        summary = holidayLabel,
+        onClick = { showHolidayDialog = true },
+    )
+    generalRows += AnixartSettingsRowSpec(
         icon = Icons.Filled.Category,
         title = "Жанр на главной",
         summary = homeGenres.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name } ?: "Все книги",
@@ -471,6 +501,15 @@ fun SettingsScreen(navController: NavHostController) {
             scope.launch { app.settingsStore.setOpenPlayerOnLaunch(!openPlayerOnLaunch) }
         },
         trailing = { SettingsToggleIndicator(openPlayerOnLaunch, isTvMode, settingsColors) },
+    )
+    behaviorRows += AnixartSettingsRowSpec(
+        icon = Icons.AutoMirrored.Filled.MenuBook,
+        title = "Анимация открытия книги",
+        summary = "Плавно раскрывать обложку при переходе на экран книги",
+        onClick = {
+            scope.launch { app.settingsStore.setBookOpenEffect(!bookOpenEffect) }
+        },
+        trailing = { SettingsToggleIndicator(bookOpenEffect, isTvMode, settingsColors) },
     )
     if (!tvDevice) {
         behaviorRows += AnixartSettingsRowSpec(
@@ -607,6 +646,7 @@ fun SettingsScreen(navController: NavHostController) {
                     index = index,
                     count = 1,
                     colors = settingsColors,
+                    enabled = !halloweenForcedDark,
                     onClick = { showThemeDialog = true },
                 )
             }
@@ -713,11 +753,19 @@ fun SettingsScreen(navController: NavHostController) {
             title = { Text("Тема оформления") },
             text = {
                 Column {
+                    if (halloweenForcedDark) {
+                        Text(
+                            "На время Хэллоуина тема всегда тёмная. После его отключения вернётся выбранная ранее тема.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
                     themeOptions.forEach { (mode, label) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
+                                .clickable(enabled = !halloweenForcedDark) {
                                     scope.launch { app.settingsStore.setThemeMode(mode) }
                                 }
                                 .tvFocus()
@@ -727,6 +775,7 @@ fun SettingsScreen(navController: NavHostController) {
                             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             RadioButton(
                                 selected = themeMode == mode,
+                                enabled = !halloweenForcedDark,
                                 onClick = { scope.launch { app.settingsStore.setThemeMode(mode) } },
                             )
                         }
@@ -735,6 +784,50 @@ fun SettingsScreen(navController: NavHostController) {
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
+                    Text("Готово")
+                }
+            },
+        )
+    }
+
+    if (showHolidayDialog) {
+        AlertDialog(
+            onDismissRequest = { showHolidayDialog = false },
+            title = { Text("Праздники") },
+            text = {
+                Column {
+                    Text(
+                        "Выберите праздничную анимацию, которая будет показываться в приложении.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    holidayOptions.forEach { (mode, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    scope.launch { app.settingsStore.setHolidayTheme(mode) }
+                                    showHolidayDialog = false
+                                }
+                                .tvFocus()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            RadioButton(
+                                selected = holidayTheme == mode,
+                                onClick = {
+                                    scope.launch { app.settingsStore.setHolidayTheme(mode) }
+                                    showHolidayDialog = false
+                                },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHolidayDialog = false }) {
                     Text("Готово")
                 }
             },

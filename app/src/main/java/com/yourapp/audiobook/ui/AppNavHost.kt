@@ -10,6 +10,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -80,6 +83,13 @@ import com.yourapp.audiobook.ui.config.LocalUiConfig
 import com.yourapp.audiobook.ui.config.NavSection
 import com.yourapp.audiobook.ui.config.navSectionIcon
 import com.yourapp.audiobook.ui.config.navSectionLabel
+import com.yourapp.audiobook.ui.seasonal.LocalSeasonalClock
+import com.yourapp.audiobook.ui.seasonal.SeasonalBarDecoration
+import com.yourapp.audiobook.ui.seasonal.SeasonalNavIcon
+import com.yourapp.audiobook.ui.seasonal.SeasonalOverlay
+import com.yourapp.audiobook.ui.seasonal.SeasonalTheme
+import com.yourapp.audiobook.ui.seasonal.rememberSeasonalClock
+import com.yourapp.audiobook.ui.seasonal.rememberSeasonalTheme
 
 private data class TabItem(
     val section: NavSection,
@@ -187,13 +197,19 @@ fun AppNavHost(onExitApp: () -> Unit) {
     val nextBookSuggestion by app.playerController.nextBookSuggestion.collectAsStateWithLifecycle()
     val closeOnBackLongPress by app.settingsStore.closeOnBackLongPress.collectAsStateWithLifecycle(initialValue = false)
     val openPlayerOnLaunch by app.settingsStore.openPlayerOnLaunch.collectAsStateWithLifecycle(initialValue = false)
+    val bookOpenEffect by app.settingsStore.bookOpenEffect.collectAsStateWithLifecycle(initialValue = true)
     val themeMode by app.settingsStore.themeMode.collectAsStateWithLifecycle(initialValue = SettingsStore.THEME_SYSTEM)
+    val halloweenForcedDark = rememberSeasonalTheme() == SeasonalTheme.HALLOWEEN
     val canDownload = downloadsAvailable
     // Тёмная тема: текст навигации белый; светлая — чёрный (onSurface).
-    val darkTheme = when (themeMode) {
-        SettingsStore.THEME_DARK -> true
-        SettingsStore.THEME_LIGHT -> false
-        else -> isSystemInDarkTheme()
+    val darkTheme = if (halloweenForcedDark) {
+        true
+    } else {
+        when (themeMode) {
+            SettingsStore.THEME_DARK -> true
+            SettingsStore.THEME_LIGHT -> false
+            else -> isSystemInDarkTheme()
+        }
     }
     val navTextColor = if (darkTheme) Color.White else MaterialTheme.colorScheme.onSurface
     val navUnselectedColor =
@@ -284,14 +300,17 @@ fun AppNavHost(onExitApp: () -> Unit) {
     val showMini = nowPlaying != null && currentRoute != "player"
     val showNav = !tvMode && currentRoute in tabRoutes
     val isLibrary = currentRoute == "library"
+    val seasonalClock = rememberSeasonalClock()
 
 
 
     CompositionLocalProvider(
         LocalNavController provides navController,
         LocalMiniPlayerVisible provides showMini,
+        LocalSeasonalClock provides seasonalClock,
     ) {
     if (tvMode) {
+        Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -337,6 +356,11 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 }
             }
         }
+        SeasonalOverlay(Modifier.fillMaxSize())
+        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) {
+            SeasonalBarDecoration()
+        }
+        }
     } else {
         Box(
             Modifier
@@ -352,7 +376,21 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 enterTransition = {
                     val from = initialState.destination.route
                     val to = targetState.destination.route
-                    if (from in tabRoutes && to in tabRoutes) {
+                    if (bookOpenEffect && to?.startsWith("book/") == true) {
+                        fadeIn(
+                            tween(
+                                durationMillis = 300,
+                                delayMillis = 60,
+                                easing = LinearEasing,
+                            ),
+                        ) + scaleIn(
+                            animationSpec = tween(
+                                durationMillis = 420,
+                                easing = AnixartMotion.FastOutSlowIn,
+                            ),
+                            initialScale = 0.94f,
+                        )
+                    } else if (from in tabRoutes && to in tabRoutes) {
                         anixartTabEnter(navTransitionDirection(from, to, tabRoutes))
                     } else {
                         anixartOpenEnter(forward = true)
@@ -361,7 +399,15 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 exitTransition = {
                     val from = initialState.destination.route
                     val to = targetState.destination.route
-                    if (from in tabRoutes && to in tabRoutes) {
+                    if (bookOpenEffect && to?.startsWith("book/") == true) {
+                        fadeOut(tween(durationMillis = 240)) + scaleOut(
+                            animationSpec = tween(
+                                durationMillis = 320,
+                                easing = AnixartMotion.FastOutSlowIn,
+                            ),
+                            targetScale = 0.97f,
+                        )
+                    } else if (from in tabRoutes && to in tabRoutes) {
                         anixartTabExit(navTransitionDirection(from, to, tabRoutes))
                     } else {
                         anixartOpenExit(forward = true)
@@ -370,7 +416,15 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 popEnterTransition = {
                     val from = initialState.destination.route
                     val to = targetState.destination.route
-                    if (from in tabRoutes && to in tabRoutes) {
+                    if (bookOpenEffect && from?.startsWith("book/") == true) {
+                        fadeIn(tween(durationMillis = 260)) + scaleIn(
+                            animationSpec = tween(
+                                durationMillis = 360,
+                                easing = AnixartMotion.FastOutSlowIn,
+                            ),
+                            initialScale = 0.98f,
+                        )
+                    } else if (from in tabRoutes && to in tabRoutes) {
                         anixartTabEnter(navTransitionDirection(from, to, tabRoutes))
                     } else {
                         anixartOpenEnter(forward = false)
@@ -379,7 +433,15 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 popExitTransition = {
                     val from = initialState.destination.route
                     val to = targetState.destination.route
-                    if (from in tabRoutes && to in tabRoutes) {
+                    if (bookOpenEffect && from?.startsWith("book/") == true) {
+                        fadeOut(tween(durationMillis = 220)) + scaleOut(
+                            animationSpec = tween(
+                                durationMillis = 300,
+                                easing = AnixartMotion.FastOutSlowIn,
+                            ),
+                            targetScale = 0.97f,
+                        )
+                    } else if (from in tabRoutes && to in tabRoutes) {
                         anixartTabExit(navTransitionDirection(from, to, tabRoutes))
                     } else {
                         anixartOpenExit(forward = false)
@@ -387,6 +449,10 @@ fun AppNavHost(onExitApp: () -> Unit) {
                 },
             ) {
                 appRoutes(navController, canDownload)
+            }
+            SeasonalOverlay(Modifier.fillMaxSize())
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) {
+                SeasonalBarDecoration()
             }
             if (showMini || showNav) {
                 Column(
@@ -480,7 +546,15 @@ private fun TvSideNav(
             NavigationRailItem(
                 selected = currentRoute == route,
                 onClick = { onTabSelected(route) },
-                icon = { Icon(tab.icon, contentDescription = label) },
+                icon = {
+                    SeasonalNavIcon(
+                        icon = tab.icon,
+                        label = label,
+                        route = route,
+                        tint = if (currentRoute == route) textColor else unselectedColor,
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
                 label = if (hideLabels) null else {
                     { Text(label, style = MaterialTheme.typography.labelSmall) }
                 },

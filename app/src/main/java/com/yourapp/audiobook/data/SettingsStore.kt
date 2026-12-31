@@ -41,6 +41,8 @@ class SettingsStore(context: Context) {
     private val hideFemaleAuthorsKey = booleanPreferencesKey("hide_female_authors")
     private val hidePreviewsKey = booleanPreferencesKey("hide_previews")
     private val closeOnBackLongPressKey = booleanPreferencesKey("close_on_back_long_press")
+    private val bookOpenEffectKey = booleanPreferencesKey("book_open_effect")
+    private val holidayThemeKey = stringPreferencesKey("holiday_theme")
     private val hiddenSourcesKey = stringSetPreferencesKey("hidden_sources")
     private val homeGenresKey = stringPreferencesKey("home_genres")
     private val homeGenreSourceKey = stringPreferencesKey("home_genre_source")
@@ -89,6 +91,14 @@ class SettingsStore(context: Context) {
 
     val closeOnBackLongPress: Flow<Boolean> =
         appContext.settingsDataStore.data.map { it[closeOnBackLongPressKey] ?: false }
+
+    /** Анимация раскрытия книги при переходе на экран книги. */
+    val bookOpenEffect: Flow<Boolean> =
+        appContext.settingsDataStore.data.map { it[bookOpenEffectKey] ?: true }
+
+    /** Праздничная тема: авто по дате, Новый год, Хэллоуин или выключено. */
+    val holidayTheme: Flow<String> =
+        appContext.settingsDataStore.data.map { it[holidayThemeKey] ?: HOLIDAY_AUTO }
 
     /** Режим управления всегда определяется типом устройства, без ручной настройки. */
     val uiMode: Flow<String> = flowOf(
@@ -260,6 +270,20 @@ class SettingsStore(context: Context) {
     suspend fun setCloseOnBackLongPress(enabled: Boolean) {
         appContext.settingsDataStore.edit { prefs ->
             prefs[closeOnBackLongPressKey] = enabled
+        }
+        changeSignal.emit(Unit)
+    }
+
+    suspend fun setBookOpenEffect(enabled: Boolean) {
+        appContext.settingsDataStore.edit { prefs ->
+            prefs[bookOpenEffectKey] = enabled
+        }
+        changeSignal.emit(Unit)
+    }
+
+    suspend fun setHolidayTheme(mode: String) {
+        appContext.settingsDataStore.edit { prefs ->
+            prefs[holidayThemeKey] = mode
         }
         changeSignal.emit(Unit)
     }
@@ -462,7 +486,8 @@ class SettingsStore(context: Context) {
                 }
                 when (name) {
                     resumeOnLaunchKey.name, openPlayerOnLaunchKey.name, hideFemaleAuthorsKey.name, hidePreviewsKey.name,
-                    closeOnBackLongPressKey.name, playerShowCoverKey.name, playerShowTrackTitleKey.name,
+                    closeOnBackLongPressKey.name, bookOpenEffectKey.name,
+                    playerShowCoverKey.name, playerShowTrackTitleKey.name,
                     playerShowRemainingKey.name ->
                         prefs[booleanPreferencesKey(name)] = value.toBooleanStrictOrNull() ?: false
                     // Иначе число ляжет в строковый ключ, и при чтении
@@ -496,6 +521,11 @@ class SettingsStore(context: Context) {
         const val UI_MODE_AUTO = "auto"
         const val UI_MODE_TOUCH = "touch"
         const val UI_MODE_TV = "tv"
+
+        const val HOLIDAY_AUTO = "auto"
+        const val HOLIDAY_NEW_YEAR = "new_year"
+        const val HOLIDAY_HALLOWEEN = "halloween"
+        const val HOLIDAY_NONE = "none"
 
         /** Уровни предотвращения обрезания слов (соответствуют Smart Audio Book Player). */
         const val WORD_CLIPPING_OFF = 0

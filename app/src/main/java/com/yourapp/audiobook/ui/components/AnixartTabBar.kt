@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yourapp.audiobook.ui.seasonal.SeasonalNavIcon
 import com.yourapp.audiobook.ui.tvFocus
 
 /**
@@ -424,9 +424,10 @@ fun AnixartBottomTabBar(
                             contentAlignment = Alignment.Center,
                         ) {
                             when (mode) {
-                                AnixartDisplayMode.IconOnly -> Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
+                                AnixartDisplayMode.IconOnly -> SeasonalNavIcon(
+                                    icon = tab.icon,
+                                    label = tab.label,
+                                    route = tab.route,
                                     tint = textColor,
                                     modifier = Modifier.size(IconSize),
                                 )
@@ -447,9 +448,10 @@ fun AnixartBottomTabBar(
                                             .graphicsLayer { alpha = reveal },
                                         contentAlignment = Alignment.CenterStart,
                                     ) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = tab.label,
+                                        SeasonalNavIcon(
+                                            icon = tab.icon,
+                                            label = tab.label,
+                                            route = tab.route,
                                             tint = textColor,
                                             modifier = Modifier.size(IconSize),
                                         )
@@ -466,9 +468,10 @@ fun AnixartBottomTabBar(
                                     ),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.label,
+                                    SeasonalNavIcon(
+                                        icon = tab.icon,
+                                        label = tab.label,
+                                        route = tab.route,
                                         tint = textColor,
                                         modifier = Modifier.size(IconSize),
                                     )

@@ -76,6 +76,7 @@ import com.yourapp.audiobook.data.UserLibraryCollection
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.components.IBooksShelf
 import com.yourapp.audiobook.ui.components.ShelfTile
+import com.yourapp.audiobook.ui.seasonal.SeasonalEmptyIllustration
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -598,12 +599,15 @@ private fun TabPill(
 @Composable
 private fun EmptyLibraryState(text: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = text,
-            color = Cream.copy(alpha = 0.85f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(24.dp),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            SeasonalEmptyIllustration(Modifier.size(140.dp))
+            Text(
+                text = text,
+                color = Cream.copy(alpha = 0.85f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(24.dp),
+            )
+        }
     }
 }
 

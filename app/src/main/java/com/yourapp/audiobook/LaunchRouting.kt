@@ -27,6 +27,10 @@ import com.yourapp.audiobook.ui.config.LocalUiConfig
 import com.yourapp.audiobook.ui.config.LocalUiConfigViewModel
 import com.yourapp.audiobook.ui.config.UiConfig
 import com.yourapp.audiobook.ui.config.UiConfigViewModel
+import com.yourapp.audiobook.ui.seasonal.LocalSeasonalDecorationsEnabled
+import com.yourapp.audiobook.ui.seasonal.LocalSeasonalThemeSetting
+import com.yourapp.audiobook.ui.seasonal.SeasonalTheme
+import com.yourapp.audiobook.ui.seasonal.rememberSeasonalThemeFor
 import com.yourapp.audiobook.ui.theme.AudioBookTheme
 
 /**
@@ -71,10 +75,17 @@ fun AppRoot(uiMode: String, onExitApp: () -> Unit) {
     val context = LocalContext.current
     val settings = (context.applicationContext as AudioBookApplication).settingsStore
     val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = SettingsStore.THEME_SYSTEM)
-    val darkTheme = when (themeMode) {
-        SettingsStore.THEME_DARK -> true
-        SettingsStore.THEME_LIGHT -> false
-        else -> null
+    val holidayTheme by settings.holidayTheme.collectAsStateWithLifecycle(initialValue = SettingsStore.HOLIDAY_AUTO)
+    val seasonalTheme = rememberSeasonalThemeFor(holidayTheme)
+    val halloweenForcedDark = seasonalTheme == SeasonalTheme.HALLOWEEN
+    val darkTheme = if (halloweenForcedDark) {
+        true
+    } else {
+        when (themeMode) {
+            SettingsStore.THEME_DARK -> true
+            SettingsStore.THEME_LIGHT -> false
+            else -> null
+        }
     }
     val fontMode by settings.fontScale.collectAsStateWithLifecycle(initialValue = SettingsStore.FONT_MEDIUM)
     val fontScale = when (fontMode) {
@@ -94,6 +105,8 @@ fun AppRoot(uiMode: String, onExitApp: () -> Unit) {
     val effectiveUiMode = uiMode
     CompositionLocalProvider(
         LocalUiMode provides effectiveUiMode,
+        LocalSeasonalDecorationsEnabled provides true,
+        LocalSeasonalThemeSetting provides holidayTheme,
         LocalIndication provides if (isTv) FocusBorderIndication() else LocalIndication.current,
         LocalUiConfig provides uiConfig,
         LocalUiConfigViewModel provides uiConfigViewModel,

@@ -49,6 +49,7 @@ import coil3.compose.AsyncImage
 import com.yourapp.audiobook.R
 import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.isTablet
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 
 private val CreamText = Color(0xFFFFF8E1)
 
@@ -224,6 +225,7 @@ private fun ShelfBook(
                     )
                     .clip(bookShape)
                     .background(Color(0xFF5D4037))
+                    .seasonalCardDecor(book.id.hashCode())
                     .clickable(
                         interactionSource = interaction,
                         indication = null,

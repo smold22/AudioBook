@@ -113,6 +113,8 @@ import com.yourapp.audiobook.source.api.AudioTrack
 import com.yourapp.audiobook.ui.components.DownloadButton
 import com.yourapp.audiobook.ui.config.LocalUiConfig
 import com.yourapp.audiobook.ui.config.uiMetrics
+import com.yourapp.audiobook.ui.seasonal.seasonalButtonDecor
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 import com.yourapp.audiobook.ui.theme.nowPlayingColor
 import kotlinx.coroutines.launch
 
@@ -334,7 +336,7 @@ fun PlayerScreen(navController: NavHostController) {
                     Spacer(Modifier.width(16.dp))
                     IconButton(
                         onClick = { viewModel.togglePlayPause() },
-                        modifier = Modifier.size(80.dp),
+                        modifier = Modifier.size(80.dp).seasonalButtonDecor(),
                     ) {
                         Icon(
                             imageVector = if (snapshot.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -395,7 +397,8 @@ fun PlayerScreen(navController: NavHostController) {
                                     width = metrics.tvPlayerCoverWidth,
                                     height = metrics.tvPlayerCoverHeight,
                                 )
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(12.dp))
+                                .seasonalCardDecor(playing.book.id.hashCode()),
                             contentScale = ContentScale.Crop,
                         )
                         Spacer(Modifier.height(12.dp))
@@ -471,7 +474,8 @@ fun PlayerScreen(navController: NavHostController) {
                         imageLoader = app.imageLoader,
                         modifier = Modifier
                             .aspectRatio(2f / 3f)
-                            .clip(RoundedCornerShape(16.dp)),
+                            .clip(RoundedCornerShape(16.dp))
+                            .seasonalCardDecor(playing.book.id.hashCode()),
                         contentScale = ContentScale.Crop,
                     )
                 }
@@ -557,7 +561,8 @@ fun PlayerScreen(navController: NavHostController) {
                             modifier = Modifier
                                 .fillMaxHeight(0.88f)
                                 .aspectRatio(2f / 3f)
-                                .clip(RoundedCornerShape(16.dp)),
+                                .clip(RoundedCornerShape(16.dp))
+                                .seasonalCardDecor(playing.book.id.hashCode()),
                             contentScale = ContentScale.Crop,
                         )
                     }

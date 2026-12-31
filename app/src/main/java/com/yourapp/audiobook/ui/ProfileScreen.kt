@@ -51,6 +51,8 @@ import androidx.navigation.NavHostController
 import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.data.sync.BackupInfo
+import com.yourapp.audiobook.ui.seasonal.SeasonalTheme
+import com.yourapp.audiobook.ui.seasonal.rememberSeasonalTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -69,11 +71,16 @@ fun ProfileScreen(navController: NavHostController) {
     val themeMode by app.settingsStore.themeMode.collectAsStateWithLifecycle(
         initialValue = SettingsStore.THEME_SYSTEM,
     )
+    val halloweenForcedDark = rememberSeasonalTheme() == SeasonalTheme.HALLOWEEN
     val colors = AnixartSettingsColors(
-        dark = when (themeMode) {
-            SettingsStore.THEME_DARK -> true
-            SettingsStore.THEME_LIGHT -> false
-            else -> isSystemInDarkTheme()
+        dark = if (halloweenForcedDark) {
+            true
+        } else {
+            when (themeMode) {
+                SettingsStore.THEME_DARK -> true
+                SettingsStore.THEME_LIGHT -> false
+                else -> isSystemInDarkTheme()
+            }
         },
     )
 

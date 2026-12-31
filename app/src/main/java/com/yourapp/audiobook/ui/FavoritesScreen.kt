@@ -3,6 +3,7 @@ package com.yourapp.audiobook.ui
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import com.yourapp.audiobook.AudioBookApplication
 import com.yourapp.audiobook.data.AuthorGender
 import com.yourapp.audiobook.data.SettingsStore
 import com.yourapp.audiobook.ui.components.bookItems
+import com.yourapp.audiobook.ui.seasonal.SeasonalEmptyIllustration
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,12 +59,15 @@ fun FavoritesScreen(navController: NavHostController) {
 
         if (visibleFavorites.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    if (favorites.isEmpty()) "В избранном пусто" else "В избранном только недоступные книги",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(24.dp),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SeasonalEmptyIllustration(Modifier.size(140.dp))
+                    Text(
+                        if (favorites.isEmpty()) "В избранном пусто" else "В избранном только недоступные книги",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
             }
         } else {
             LazyColumn(

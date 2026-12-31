@@ -40,6 +40,7 @@ import com.yourapp.audiobook.source.api.Book
 import com.yourapp.audiobook.ui.config.uiMetrics
 import com.yourapp.audiobook.ui.isTvMode
 import com.yourapp.audiobook.ui.rememberAppImageLoader
+import com.yourapp.audiobook.ui.seasonal.seasonalCardDecor
 import com.yourapp.audiobook.ui.tvFocus
 
 private val CoverPlaceholder = ColorPainter(Color(0xFFE8E6E3))
@@ -178,7 +179,8 @@ private fun MiniBookCard(book: Book, onClick: () -> Unit) {
             imageLoader = imageLoader,
             modifier = Modifier
                 .size(width = metrics.miniCoverWidth, height = metrics.miniCoverHeight)
-                .clip(RoundedCornerShape(8.dp)),
+                .clip(RoundedCornerShape(8.dp))
+                .seasonalCardDecor(book.id.hashCode()),
             contentScale = ContentScale.Crop,
         )
         Text(
